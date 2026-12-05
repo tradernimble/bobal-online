@@ -1,0 +1,15 @@
+:root {
+  --brand-teal: #012626;
+  --brand-orange: #f07842;
+  --brand-yellow: #f4ce52;
+  --brand-cream: #fbf7ef;
+  --brand-white: #ffffff;
+  --brand-ink: #172625;
+
+  /* Backwards-compatible names for existing web styles. */
+  --teal: var(--brand-teal);
+  --orange: var(--brand-orange);
+  --yellow: var(--brand-yellow);
+  --cream: var(--brand-cream);
+  --ink: var(--brand-ink);
+}

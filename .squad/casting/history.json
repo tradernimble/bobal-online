@@ -1,0 +1,22 @@
+{
+  "assignment_cast_snapshots": {
+    "repl-cast-r2-2026-12-05T06:20:19.388Z": {
+      "created_at": "2026-12-05T06:20:19.388Z",
+      "agents": [
+        "danny",
+        "rusty",
+        "linus",
+        "basher"
+      ],
+      "universe": "Ocean's Eleven"
+    }
+  },
+  "universe_usage_history": [
+    {
+      "universe": "Ocean's Eleven",
+      "used_at": "2026-12-05T06:20:19.388Z"
+    }
+  ],
+  "transaction_id": "4429ebd2-c1b6-47c4-9e13-05775d776de4",
+  "registry_revision": 2
+}

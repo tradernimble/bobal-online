@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Bobal",
+    "slug": "bobal",
+    "scheme": "bobal",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"]
+  }
+}

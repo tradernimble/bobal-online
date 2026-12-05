@@ -1,0 +1,45 @@
+{
+  "schema": "squad-agent-provenance/v1",
+  "schema_version": 1,
+  "revision": 2,
+  "generated_at": "2026-12-05T06:20:19.388Z",
+  "agents": {
+    "danny": {
+      "display_name": "Danny",
+      "persistent_name": "Danny",
+      "role": "Lead",
+      "universe": "Ocean's Eleven",
+      "status": "active",
+      "created_at": "2026-12-05T06:20:19.388Z",
+      "updated_at": "2026-12-05T06:20:19.388Z"
+    },
+    "rusty": {
+      "display_name": "Rusty",
+      "persistent_name": "Rusty",
+      "role": "Full-Stack Dev",
+      "universe": "Ocean's Eleven",
+      "status": "active",
+      "created_at": "2026-12-05T06:20:19.388Z",
+      "updated_at": "2026-12-05T06:20:19.388Z"
+    },
+    "linus": {
+      "display_name": "Linus",
+      "persistent_name": "Linus",
+      "role": "Frontend Dev",
+      "universe": "Ocean's Eleven",
+      "status": "active",
+      "created_at": "2026-12-05T06:20:19.388Z",
+      "updated_at": "2026-12-05T06:20:19.388Z"
+    },
+    "basher": {
+      "display_name": "Basher",
+      "persistent_name": "Basher",
+      "role": "Platform Dev",
+      "universe": "Ocean's Eleven",
+      "status": "active",
+      "created_at": "2026-12-05T06:20:19.388Z",
+      "updated_at": "2026-12-05T06:20:19.388Z"
+    }
+  },
+  "transaction_id": "4429ebd2-c1b6-47c4-9e13-05775d776de4"
+}

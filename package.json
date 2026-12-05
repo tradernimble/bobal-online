@@ -1,0 +1,23 @@
+{
+  "name": "bobal-online",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @bobal/api --filter @bobal/web dev",
+    "dev:api": "pnpm --filter @bobal/api dev",
+    "dev:web": "pnpm --filter @bobal/web dev",
+    "dev:mobile": "pnpm --filter @bobal/mobile start",
+    "build": "pnpm --recursive --if-present build",
+    "typecheck": "pnpm --recursive --if-present typecheck",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @bobal/api migration:run"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
