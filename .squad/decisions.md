@@ -7,6 +7,29 @@
 - **API implementation conventions:** Monetary values use integer paise; refresh tokens use server-side hashed rotation with short-lived JWT access tokens; Razorpay signatures/webhooks gate confirmation; notification failures are logged without rolling back confirmed bookings.
 - **Mobile API integration:** Expo uses the shared `/api/v1` contract, SecureStore token storage, one refresh retry, Razorpay-hosted payment UI, and the shared confirmed-ticket records.
 
+### 2026-12-05 — Basher: Admin user provisioning via seed
+
+- **From:** Basher (Platform Dev)
+- **Status:** accepted
+- **Task:** P0 — Admin user provisioning
+
+#### Decision
+
+Seed is the sole path to an ADMIN operator for local/shared-dev QA.
+
+- `pnpm db:seed` upserts a `users` row by `SEED_ADMIN_EMAIL` with `UserRole.ADMIN`.
+- Password hashed with bcrypt cost **12** (same as `AuthService.register`).
+- Credentials come from env (`SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_MOBILE`, `SEED_ADMIN_NAME`) with local-dev defaults documented only in `.env.example` / README — not production secrets.
+- Public `POST /auth/register` remains `UserRole.CUSTOMER` only; no register-as-admin.
+
+#### Why
+
+`/admin/*` is gated by JwtAuthGuard + RolesGuard requiring `ADMIN`. Catalog seed previously left zero admins, forcing manual DB role hacks.
+
+#### Out of scope
+
+P1 admin catalog/ops features; any public promotion to ADMIN.
+
 ### 2026-12-05 — Basher: WhatsApp Cloud API env configured
 
 - **From:** Basher (Platform Dev)
