@@ -6,7 +6,7 @@ export enum BookingStatus { PENDING="pending_payment", CONFIRMED="confirmed", CA
 @Entity({ name: "bookings" })
 export class Booking {
   @PrimaryGeneratedColumn("uuid") id!: string;
-  @Column({ name: "user_id", nullable: true }) userId!: string | null;
+  @Column({ name: "user_id", type: "uuid", nullable: true }) userId!: string | null;
   @ManyToOne(() => User, { nullable: true }) @JoinColumn({ name: "user_id" }) user!: User | null;
   @Column({ name: "showtime_id" }) showtimeId!: string;
   @ManyToOne(() => Showtime, { eager: true }) @JoinColumn({ name: "showtime_id" }) showtime!: Showtime;
@@ -14,13 +14,13 @@ export class Booking {
   @ManyToOne(() => TicketType, { eager: true }) @JoinColumn({ name: "ticket_type_id" }) ticketType!: TicketType;
   @Column({ name: "attendee_name" }) attendeeName!: string;
   @Column({ name: "attendee_mobile" }) attendeeMobile!: string;
-  @Column({ name: "attendee_email", nullable: true }) attendeeEmail!: string | null;
+  @Column({ name: "attendee_email", type: "varchar", nullable: true }) attendeeEmail!: string | null;
   @Column({ type: "int" }) quantity!: number;
   @Column({ name: "ticket_total_paise", type: "bigint" }) ticketTotalPaise!: string;
   @Column({ name: "platform_fee_paise", type: "int" }) platformFeePaise!: number;
   @Column({ name: "gst_paise", type: "int" }) gstPaise!: number;
   @Column({ name: "total_paise", type: "bigint" }) totalPaise!: string;
-  @Column({ name: "ticket_reference", nullable: true, unique: true }) ticketReference!: string | null;
+  @Column({ name: "ticket_reference", type: "varchar", nullable: true, unique: true }) ticketReference!: string | null;
   @Column({ type: "enum", enum: BookingStatus, enumName: "booking_status", default: BookingStatus.PENDING }) status!: BookingStatus;
   @Column({ name: "hold_expires_at", type: "timestamptz" }) holdExpiresAt!: Date;
   @CreateDateColumn({ name: "created_at", type: "timestamptz" }) createdAt!: Date;

@@ -1,0 +1,10 @@
+{
+  "webBookingId": "3fb489c0-b6b3-45e8-a01c-3353c851e1b8",
+  "webTicketRef": "BOBAL-3FB489C0",
+  "mobileBookingId": "189a58d2-ff21-4a7d-a72b-16b9406bafce",
+  "mobileTicketRef": "BOBAL-189A58D2",
+  "showId": "c7772e75-1929-4e8b-9309-60c5dd379261",
+  "gaps": [
+    "SMTP/WhatsApp credentials empty - notification sends logged as channel failures without rolling back booking"
+  ]
+}

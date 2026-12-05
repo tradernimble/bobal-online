@@ -14,7 +14,7 @@ Booking platform workspace for the Bobal web, API, and mobile applications.
 pnpm install
 cp .env.example .env
 cp apps/web/.env.example apps/web/.env.local
-pnpm db:up
+# Set DATABASE_URL in .env (shared Postgres host/user/db; put the real password locally)
 pnpm db:migrate
 pnpm dev:api
 pnpm dev:web
@@ -26,12 +26,18 @@ The commands can run in separate terminals. The web app is at
 `http://localhost:3001/api/docs`. The API health check is
 `GET http://localhost:3001/api/v1/health`.
 
+Local development uses the same shared Postgres as remote by default
+(`bobal_online` on `187.127.175.19:5432`). Put the real password only in the
+gitignored root `.env` — never commit it. Optional local Docker Postgres remains
+available via `pnpm db:up` if you point `DATABASE_URL` at
+`postgresql://postgres:postgres@127.0.0.1:55433/bobal` instead.
+
 The API reads the root `.env`; the Next.js app reads `apps/web/.env.local`.
 Configure only the services you use locally:
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | API | PostgreSQL connection string |
+| `DATABASE_URL` | API | PostgreSQL connection string (shared host for local + remote) |
 | `API_PORT` | API | HTTP port (default `3001`) |
 | `JWT_SECRET` | API | Secret used to sign auth access tokens; use a unique local value |
 | `NEXT_PUBLIC_API_URL` | Web | API base URL (default `http://localhost:3001/api/v1`) |
@@ -45,9 +51,10 @@ Configure only the services you use locally:
 | `EXPO_PUBLIC_API_URL` | Mobile | API base URL reachable from the device/emulator |
 
 Never commit local `.env` files or production credentials. Leave external
-credentials blank when those integrations are not enabled. The local Postgres
-container can be started with `pnpm db:up` and stopped with `pnpm db:down`.
-The health route does not require a live database connection.
+credentials blank when those integrations are not enabled. If you opt into the
+local Docker Postgres instead of the shared host, start it with `pnpm db:up`
+and stop it with `pnpm db:down`. The health route does not require a live
+database connection.
 
 Populate the demo Odisha catalog with `pnpm db:seed` after migrations.
 

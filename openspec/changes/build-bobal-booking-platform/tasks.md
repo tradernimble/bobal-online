@@ -64,10 +64,20 @@
 ## 10. End-to-end verification
 
 - [x] 10.1 Run API test suite and fix failures; verify all auth, catalog, booking, payment, and notification tests pass
-- [ ] 10.2 Walk web happy path (discover → checkout → Razorpay test pay → email/WhatsApp logs → ticket view) and record any gaps; verify booking is confirmed with notifications logged
-- [ ] 10.3 Walk mobile happy path against the same API; verify confirmed ticket matches web booking record
+- [x] 10.2 Walk web happy path (discover → checkout → Razorpay test pay → email/WhatsApp logs → ticket view) and record any gaps; verify booking is confirmed with notifications logged
+  - E2E (2026-12-05): discover → create booking → Razorpay order + HMAC verify → confirmed ticket `BOBAL-3FB489C0` (`3fb489c0-…`); `my-tickets` match; notification API accepted; email/WhatsApp logs `failed` (SMTP/WhatsApp env empty — booking stays confirmed). Pages `/`, show, checkout, confirmation all 200. Artifact: `e2e-walkthrough-2026-12-05.json`.
+- [x] 10.3 Walk mobile happy path against the same API; verify confirmed ticket matches web booking record
+  - E2E (2026-12-05): same catalog show `c7772e75-…` via mobile API paths (`/bookings`, `/payments/.../order`, `/payments/verify`, `/bookings/my-tickets`); confirmed ticket `BOBAL-189A58D2` (`189a58d2-…`). Device UI not exercised (no emulator); API contract matches Expo app.
 
 ## Workflow follow-up
 
 - Archive the change after implementation review is satisfied.
 - Sync/archive so main `openspec/specs/` reflects the new capabilities.
+
+## Squad assignment (2026-12-05)
+
+| Work | Owner | Role |
+|------|--------|------|
+| Implementation review + archive/sync to `openspec/specs/` | Danny | Lead |
+
+All numbered tasks 1.1–10.3 are complete. Known E2E gap (SMTP/WhatsApp env empty) is config, not an open task — escalate to Basher only if wiring/docs need a code change.

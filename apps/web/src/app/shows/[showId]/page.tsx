@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCatalogCities, getCatalogShow, getCatalogShows, showTitle, formatPaise, formatPrice } from "@/lib/api";
-import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { IconBox, SiteFooter, SiteHeader } from "@/components/site-chrome";
 
 interface ShowPageProps {
   params: Promise<{ showId: string }>;
 }
+
+const ctaClass =
+  "inline-flex min-h-[61px] w-full items-center justify-center rounded-bobal border-0 bg-bobal-orange px-7 font-poppins text-xl font-bold text-white hover:bg-[#e4570c]";
 
 export default async function ShowPage({ params }: ShowPageProps) {
   const { showId } = await params;
@@ -30,54 +33,78 @@ export default async function ShowPage({ params }: ShowPageProps) {
   const showDate = firstSlot?.startsAt ?? firstSlot?.dateTime;
   const media = show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl ?? "/figma/upcoming-main.png";
   const elsewhere = related.filter((item) => item.id !== show.id).slice(0, 4);
+  const dateLabel = showDate
+    ? new Date(showDate).toLocaleDateString("en-IN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      })
+    : "Sunday, 20th December";
+  const timeLabel = showDate
+    ? new Date(showDate).toLocaleTimeString("en-IN", {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "6:30 – 8:30";
 
   return (
-    <main id="main-content" className="figma-page">
+    <main id="main-content" className="min-h-screen bg-white font-poppins text-[#111]" data-node-id="296:814">
       <SiteHeader
         city={city}
         cities={cities.length ? cities : [{ name: city, slug: city.toLowerCase() }]}
         activeNav="theatres"
       />
 
-      <section className="figma-detail">
-        <div className="figma-detail-media">
+      <section className="mx-auto grid max-w-content grid-cols-1 items-start gap-10 px-[7%] py-10 md:grid-cols-[0.95fr_1.05fr]">
+        <div className="min-h-[480px] overflow-hidden rounded-[18px] bg-[#0a2c2c]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={media} alt="" />
+          <img className="block min-h-[480px] w-full object-cover" src={media} alt="" />
         </div>
-        <div className="figma-detail-copy">
-          <p className="figma-kicker">{show.category ?? "Theater"}</p>
-          <h1>{showTitle(show)}</h1>
-          <p className="figma-detail-line">⌖ {show.venue?.name ?? show.venueName ?? "Ravindra Mandap"}</p>
-          <p className="figma-muted">
-            {show.venue?.address ?? show.location ?? `${venueCity ?? city}`}
+        <div>
+          <p className="m-0 mb-2 font-poppins text-lg font-medium text-bobal-teal">
+            {show.category ?? "Theater"}
           </p>
-          <p className="figma-detail-blurb">
+          <h1 className="m-0 mb-[18px] font-poppins text-[clamp(36px,4vw,56px)] font-bold leading-[1.05] tracking-tight text-bobal-teal">
+            {showTitle(show)}
+          </h1>
+          <p className="m-0 mb-1 font-poppins text-base font-medium leading-[1.4] text-bobal-ink">
             {show.description ?? "Odissi, jatra, and the night's play"}
           </p>
-          <div className="figma-detail-meta">
-            <p>
-              {showDate
-                ? new Date(showDate).toLocaleDateString("en-IN", {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                  })
-                : "Sunday, 20th December"}
-            </p>
-            <span className="figma-time-pill">
-              {showDate
-                ? new Date(showDate).toLocaleTimeString("en-IN", {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })
-                : "6:30 - 8:30"}
-            </span>
+
+          <div className="mt-6 grid gap-4">
+            <div className="flex items-start gap-3">
+              <IconBox src="/figma/icon-map-pin.svg" size={22} className="mt-0.5" />
+              <div>
+                <p className="m-0 font-poppins text-base font-bold text-bobal-teal">
+                  {show.venue?.name ?? show.venueName ?? "Ravindra Mandap"}
+                </p>
+                <p className="m-0 text-sm text-[#67756d]">
+                  {show.venue?.address ?? show.location ?? `${venueCity ?? city}`}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <IconBox src="/figma/icon-calendar.svg" size={22} />
+              <p className="m-0 font-poppins text-base font-medium text-bobal-ink">{dateLabel}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <IconBox src="/figma/icon-calendar.svg" size={22} />
+              <span className="inline-flex min-h-10 items-center rounded-bobal border border-bobal-teal/25 bg-bobal-teal/5 px-3.5 font-poppins text-sm font-bold text-bobal-teal">
+                {timeLabel}
+              </span>
+            </div>
           </div>
-          <p className="figma-price large">
+
+          <p className="mt-6 max-w-[520px] font-poppins text-sm leading-[1.7] text-[#67756d]">
+            {show.description
+              ?? "Odissi, jatra, and the night's play — book your seat and walk into Ravindra Mandap without the queue scramble."}
+          </p>
+
+          <p className="my-[18px] font-poppins text-[28px] font-bold leading-[1.2] text-bobal-ink">
             {price !== "Price on request" ? `${price} onwards` : "₹100 onwards"}
           </p>
           <Link
-            className="figma-cta figma-cta-wide"
+            className={ctaClass}
             href={`/checkout/${encodeURIComponent(show.id)}${firstSlot?.id ? `?showtimeId=${encodeURIComponent(firstSlot.id)}` : ""}`}
           >
             Book Your Ticket!
@@ -85,20 +112,38 @@ export default async function ShowPage({ params }: ShowPageProps) {
         </div>
       </section>
 
-      <section className="figma-section">
-        <h2 className="figma-section-title">Elsewhere in the state</h2>
-        <p className="figma-section-sub">Popular activities</p>
-        <div className="figma-elsewhere">
+      <section className="bg-bobal-teal/8 px-[7%] py-12 pb-20">
+        <h2 className="mx-auto max-w-content text-center font-poppins text-[clamp(28px,3vw,36px)] font-bold leading-[1.2] text-black">
+          Elsewhere in the state
+        </h2>
+        <p className="mx-auto mb-7 max-w-content text-center font-poppins text-[22px] font-medium leading-[1.3] text-[#707070]">
+          Popular activities
+        </p>
+        <div className="mx-auto grid max-w-content grid-cols-1 gap-[22px] sm:grid-cols-2 xl:grid-cols-4">
           {(elsewhere.length ? elsewhere : related.slice(0, 4)).map((item) => (
-            <Link className="figma-elsewhere-card" href={`/shows/${encodeURIComponent(item.id)}`} key={item.id}>
+            <Link
+              className="relative block min-h-[485px] overflow-hidden rounded-bobal-card text-white shadow-[0_10px_28px_rgba(0,0,0,0.14)]"
+              href={`/shows/${encodeURIComponent(item.id)}`}
+              key={item.id}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
+                className="absolute inset-0 size-full object-cover"
                 src={item.imageUrl ?? item.coverImageUrl ?? item.mediaUrl ?? "/figma/cat-theatres.png"}
                 alt=""
               />
-              <span className="figma-tag">{item.category ?? "Theater"}</span>
-              <h3>{showTitle(item)}</h3>
-              <p>{item.description ?? item.venue?.name ?? "Odisha"}</p>
+              <div className="absolute inset-0 bg-gradient-to-b from-black/5 from-35% to-black/72" />
+              <span className="absolute top-6 left-[22px] z-[2] inline-flex min-h-9 min-w-[77px] items-center justify-center rounded-[50px] bg-bobal-orange/30 px-3.5 py-2 font-poppins text-sm font-medium tracking-wide text-white">
+                {item.category ?? "Theater"}
+              </span>
+              <div className="absolute right-[18px] bottom-7 left-[18px] z-[1] text-center">
+                <h3 className="mb-2 font-poppins text-[28px] font-semibold leading-[1.2] text-white">
+                  {showTitle(item)}
+                </h3>
+                <p className="m-0 font-poppins text-sm font-medium leading-[1.35] tracking-wide text-white">
+                  {item.description ?? item.venue?.name ?? "Odisha"}
+                </p>
+              </div>
             </Link>
           ))}
         </div>

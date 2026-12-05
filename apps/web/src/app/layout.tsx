@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>
+      <body className="bg-bobal-cream font-dm text-bobal-ink antialiased">
         <a className="skip-link" href="#main-content">Skip to content</a>
         {children}
       </body>
