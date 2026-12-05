@@ -12,24 +12,75 @@ Booking platform workspace for the Bobal web, API, and mobile applications.
 
 ```sh
 pnpm install
+cp .env.example .env
+cp apps/web/.env.example apps/web/.env.local
+pnpm db:up
+pnpm db:migrate
 pnpm dev:api
 pnpm dev:web
 pnpm dev:mobile
 ```
 
-The web app is at `http://localhost:3000`, the API at `http://localhost:3001`,
-and Swagger UI at `http://localhost:3001/api/docs`. The API health check is
+The commands can run in separate terminals. The web app is at
+`http://localhost:3000`, the API at `http://localhost:3001`, and Swagger UI at
+`http://localhost:3001/api/docs`. The API health check is
 `GET http://localhost:3001/api/v1/health`.
 
-Copy `.env.example` to `.env` and set `DATABASE_URL` before using database
-features. Run the initial migration with `pnpm db:migrate`. The health route
-does not require a live database connection.
+The API reads the root `.env`; the Next.js app reads `apps/web/.env.local`.
+Configure only the services you use locally:
 
-The local Postgres container can be started with `pnpm db:up` and stopped with
-`pnpm db:down`.
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | API | PostgreSQL connection string |
+| `API_PORT` | API | HTTP port (default `3001`) |
+| `JWT_SECRET` | API | Secret used to sign auth access tokens; use a unique local value |
+| `NEXT_PUBLIC_API_URL` | Web | API base URL (default `http://localhost:3001/api/v1`) |
+| `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Web | Public Razorpay Checkout key ID for test mode |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | API | Razorpay order and payment verification credentials |
+| `RAZORPAY_WEBHOOK_SECRET` | API | Signature secret for Razorpay webhook reconciliation |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | API | Outgoing confirmation email server |
+| `NOTIFICATION_FROM_EMAIL` | API | Sender address (default `notification@bobal.online`) |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | API | Meta WhatsApp Cloud API credentials |
+| `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LOCALE` | API | Approved booking-confirmation template and locale |
+| `EXPO_PUBLIC_API_URL` | Mobile | API base URL reachable from the device/emulator |
+
+Never commit local `.env` files or production credentials. Leave external
+credentials blank when those integrations are not enabled. The local Postgres
+container can be started with `pnpm db:up` and stopped with `pnpm db:down`.
+The health route does not require a live database connection.
+
+Populate the demo Odisha catalog with `pnpm db:seed` after migrations.
 
 For a physical mobile device or Android emulator, set `EXPO_PUBLIC_API_URL` to
 an API host the device can reach before starting Expo.
+
+## Customer web design source
+
+Figma is the source of truth for customer UI. File:
+[Poushali's Work / Bobal.Online](https://www.figma.com/design/6Pm3ybwH6fDEZuKgD7dPWW/Poushali-s-Work).
+
+| Screen | Figma node |
+| --- | --- |
+| Home | `296:444` |
+| Theater details | `296:814` |
+| Checkout | `296:1198` |
+
+Linus and other customer UI implementers must use Figma MCP to retrieve
+`get_design_context` and/or `get_screenshot` for the relevant node before
+building or rewriting a customer screen. This session did not have a Figma MCP
+tool, so the Home artwork and show/checkout media are brand-token placeholders,
+not a claim of visual parity. The customer layouts must be compared with the
+referenced frames once design context is available. Razorpay Checkout replaces
+custom payment entry while retaining the booking fee summary.
+
+The web and mobile apps use the shared API contract under `/api/v1`:
+`/auth/register`, `/auth/login`, `/auth/refresh`, `/catalog/shows`,
+`/catalog/shows/:id`, `/bookings`, `/payments/bookings/:bookingId/order`,
+`/payments/verify`, and `/bookings/my-tickets`. Admin screens use `/admin/shows`,
+`/admin/venues`, `/admin/showtimes`, and `/admin/ticket-types`. Set
+`EXPO_PUBLIC_API_URL` to the full `/api/v1` base URL. Configure a Razorpay test
+key in the API payment-order response; payment details are entered only in
+Razorpay Checkout/SDK.
 
 ## Workspace
 

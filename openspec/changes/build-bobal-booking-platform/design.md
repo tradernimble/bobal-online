@@ -10,12 +10,13 @@ Greenfield repo with OpenSpec only; no application code yet. Product UI and IA c
 - Shared NestJS API and Postgres model serving Next.js and React Native.
 - End-to-end theatre booking: discover → checkout → Razorpay → confirm → notify.
 - Admin path to seed and operate catalog.
-- Align customer UI with Figma brand tokens and key screens.
+- Customer web UI matches Figma frames as-is (structure, copy, hierarchy, tokens)—not a reinterpretation.
 
 **Non-Goals:**
 - Seat-map / assigned seating (v1 is quantity + ticket type).
 - Full multi-tenant marketplace for third-party organizers.
 - Collecting card/UPI credentials in our own forms (use Razorpay Checkout / Payment SDK).
+- Redesigning or “improving” Figma layouts/copy without an explicit product decision.
 - Third-party notification SaaS (Resend, SendGrid, Twilio, Gupshup, etc.)—use Nest notifications API + SMTP + Meta Cloud API only.
 - Porting the jaspers-market Express webhook chatbot (only the Cloud API send pattern).
 - Offline POS or physical printer integrations.
@@ -67,10 +68,17 @@ Core entities:
 - **Why:** Product decision—own trigger API; WhatsApp via Meta only, using the known Cloud API contract from jaspers-market.
 - **Alternatives rejected:** ESP/BSP middlemen; calling Meta only from an external microservice.
 
-### 7. Clients
-- **Web:** Next.js App Router; server components for catalog where useful; client components for checkout/Razorpay. Design tokens from Figma (teal `#012626`, orange CTA, yellow brand accents). Screens: Home, category lists, Theater/Show detail, Checkout, confirmation, Sign in, Admin (simple).
-- **Mobile:** React Native (Expo) consuming same REST API; phases can ship after web core if needed, but scaffold and auth/booking screens are in scope of this change's tasks.
-- **Admin:** Next.js `/admin` routes protected by admin role (no separate admin app in v1).
+### 7. Clients and Figma fidelity
+- **Web:** Next.js App Router. Customer screens MUST match Figma as-is for:
+  - Home — node `296:444`
+  - Theater details — node `296:814`
+  - Checkout — node `296:1198` (layout/summary/attendee/ticket type; payment fields replaced by Razorpay Checkout)
+  - Branding / Option frames for logo and “Click . Book . Done!”
+- **File:** `6Pm3ybwH6fDEZuKgD7dPWW` ([Figma link](https://www.figma.com/design/6Pm3ybwH6fDEZuKgD7dPWW/Poushali-s-Work)).
+- **Process (mandatory for Squad/Linus and any implementer):** Before writing or rewriting customer UI, call Figma MCP (`create_session`, then `get_design_context` and/or `get_screenshot` for the target node). Do not invent hero copy, section order, or component layout from memory. Adapt generated context to Next.js + project tokens; keep visual hierarchy and wording from Figma.
+- **Exception:** Razorpay Checkout/SDK for payment entry only; keep Figma fee summary and Confirm Payment CTA framing.
+- **Mobile:** React Native (Expo) consuming same REST API; visual parity with web Figma is best-effort in v1 unless mobile frames are added.
+- **Admin:** Next.js `/admin` routes protected by admin role (no separate admin app in v1; admin is not Figma-bound).
 
 ### 8. API style
 - NestJS modular architecture: `Auth`, `Catalog`, `Bookings`, `Payments`, `Notifications`, `Admin`.
@@ -83,6 +91,7 @@ Core entities:
 - [Webhook vs client verify race] → Idempotent confirmation keyed by booking id / payment id.
 - [WhatsApp template approval delay] → Ship email via SMTP first; Cloud API sender can no-op in dev until the booking utility template is approved.
 - [Figma custom payment fields vs Razorpay] → UX copy points to UPI/cards; actual fields live in Razorpay modal to avoid PCI scope.
+- [Figma MCP unavailable to Squad] → Keep Figma in project `.cursor/mcp.json` / `.mcp.json`; block UI “done” without design-context pull (task 8.0 / 5.4).
 - [Multi-category booking models] → Theatre shows first; other categories share catalog entity but may need later booking rules.
 - [Mobile lagging web] → Shared API contracts; mobile tasks ordered after API + web booking path.
 

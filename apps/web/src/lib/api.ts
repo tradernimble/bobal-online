@@ -1,0 +1,219 @@
+export type ApiError = Error & { status?: number };
+
+export interface AuthSession {
+  accessToken: string;
+  refreshToken?: string;
+  user?: {
+    id?: string;
+    name?: string;
+    email?: string;
+    role?: string;
+  };
+}
+
+export interface CatalogShow {
+  id: string;
+  title?: string;
+  name?: string;
+  category?: string;
+  city?: string;
+  description?: string;
+  venue?: { id?: string; name?: string; address?: string; city?: string | { id?: string; name?: string; slug?: string } };
+  venueName?: string;
+  venueId?: string;
+  location?: string;
+  published?: boolean;
+  isPublished?: boolean;
+  imageUrl?: string;
+  coverImageUrl?: string;
+  mediaUrl?: string;
+  startingPrice?: number;
+  price?: number;
+  pricePaise?: number | string;
+  platformFeePaise?: number | string;
+  gstPaise?: number | string;
+  totalPaise?: number | string;
+  ticketTotalPaise?: number | string;
+  ticketReference?: string;
+  showtimes?: Array<{
+    id: string;
+    startsAt?: string;
+    dateTime?: string;
+    ticketTypes?: Array<{
+      id: string;
+      name: string;
+      price?: number;
+      priceInPaise?: number | string;
+      pricePaise?: number | string;
+      remaining?: number;
+      inventory?: number;
+    }>;
+    tickets?: Array<{
+      id: string;
+      name: string;
+      pricePaise?: number | string;
+      inventory?: number;
+      remaining?: number;
+    }>;
+  }>;
+}
+
+const apiBaseUrl =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1";
+
+export function getApiUrl(path: string) {
+  return `${apiBaseUrl.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  const savedSession = readSession();
+  if (savedSession?.accessToken && headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${savedSession.accessToken}`);
+  }
+  if (options.body && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+  const request = {
+    ...options,
+    headers,
+    cache: "no-store",
+  } satisfies RequestInit;
+  let response = await fetch(getApiUrl(path), request);
+
+  if (
+    response.status === 401 &&
+    typeof window !== "undefined" &&
+    !path.startsWith("auth/") &&
+    !path.startsWith("/auth/")
+  ) {
+    const current = readSession();
+    if (current?.refreshToken) {
+      try {
+        const refreshed = await fetch(getApiUrl("auth/refresh"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken: current.refreshToken }),
+          cache: "no-store",
+        });
+        if (refreshed.ok) {
+          const nextSession = (await refreshed.json()) as AuthSession;
+          persistSession({ ...nextSession, user: nextSession.user ?? current.user });
+          headers.set("Authorization", `Bearer ${nextSession.accessToken}`);
+          response = await fetch(getApiUrl(path), { ...request, headers });
+        } else {
+          clearSession();
+        }
+      } catch {
+        clearSession();
+      }
+    }
+  }
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const payload = (await response.json()) as {
+        message?: string | string[];
+        error?: string;
+      };
+      message = Array.isArray(payload.message)
+        ? payload.message.join(", ")
+        : payload.message ?? payload.error ?? message;
+    } catch {
+      // Keep the useful HTTP status when an API error has no JSON body.
+    }
+    const error = new Error(message) as ApiError;
+    error.status = response.status;
+    throw error;
+  }
+
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export async function getCatalogShows(query = ""): Promise<CatalogShow[]> {
+  try {
+    const result = await apiRequest<
+      CatalogShow[] | { shows?: CatalogShow[]; items?: CatalogShow[]; data?: CatalogShow[] }
+    >(`catalog/shows${query ? `?${query}` : ""}`);
+    if (Array.isArray(result)) return result;
+    return result.shows ?? result.items ?? result.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getCatalogCities(): Promise<Array<{ id?: string; name: string; slug: string }>> {
+  try {
+    const result = await apiRequest<
+      Array<{ id?: string; name: string; slug: string }> | { cities?: Array<{ id?: string; name: string; slug: string }>; data?: Array<{ id?: string; name: string; slug: string }> }
+    >("catalog/cities");
+    if (Array.isArray(result)) return result;
+    return result.cities ?? result.data ?? [];
+  } catch {
+    return [{ name: "Bhubaneswar", slug: "bhubaneswar" }];
+  }
+}
+
+export async function getCatalogShow(id: string): Promise<CatalogShow | null> {
+  try {
+    const result = await apiRequest<CatalogShow | { show?: CatalogShow }>(
+      `catalog/shows/${encodeURIComponent(id)}`,
+    );
+    const wrapped = result as { show?: CatalogShow };
+    return wrapped.show ?? (result as CatalogShow);
+  } catch {
+    return null;
+  }
+}
+
+export const SESSION_STORAGE_KEY = "bobal.auth.session";
+
+export function readSession(): AuthSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!value) return null;
+    const session = JSON.parse(value) as AuthSession;
+    return typeof session.accessToken === "string" ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+export function persistSession(session: AuthSession) {
+  window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  window.dispatchEvent(new Event("bobal:session"));
+}
+
+export function clearSession() {
+  window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  window.dispatchEvent(new Event("bobal:session"));
+}
+
+export function formatPrice(value?: number) {
+  if (value === undefined || !Number.isFinite(value)) return "Price on request";
+  const rupees = value > 10000 ? value / 100 : value;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(rupees);
+}
+
+export function formatPaise(value?: number | string) {
+  if (value === undefined || !Number.isFinite(Number(value))) return "Price on request";
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number(value) / 100);
+}
+
+export function showTitle(show: CatalogShow) {
+  return show.title ?? show.name ?? "Experience";
+}

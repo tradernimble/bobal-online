@@ -4,6 +4,13 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { config as loadEnv } from "dotenv";
 import { resolve } from "node:path";
 import { HealthModule } from "./health/health.module";
+import { UsersModule } from "./users/users.module";
+import { AuthModule } from "./auth/auth.module";
+import { CatalogModule } from "./catalog/catalog.module";
+import { BookingsModule } from "./bookings/bookings.module";
+import { PaymentsModule } from "./payments/payments.module";
+import { NotificationsModule } from "./notifications/notifications.module";
+import { AdminModule } from "./admin/admin.module";
 
 loadEnv({ path: resolve(__dirname, "../../../.env") });
 
@@ -31,6 +38,13 @@ const databaseModules = process.env.DATABASE_URL
     }),
     ...databaseModules,
     HealthModule,
+    UsersModule,
+    AuthModule,
+    CatalogModule,
+    BookingsModule,
+    PaymentsModule,
+    NotificationsModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

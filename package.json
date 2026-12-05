@@ -15,7 +15,8 @@
     "typecheck": "pnpm --recursive --if-present typecheck",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
-    "db:migrate": "pnpm --filter @bobal/api migration:run"
+    "db:migrate": "pnpm --filter @bobal/api migration:run",
+    "db:seed": "pnpm --filter @bobal/api seed"
   },
   "devDependencies": {
     "typescript": "^5.7.3"
