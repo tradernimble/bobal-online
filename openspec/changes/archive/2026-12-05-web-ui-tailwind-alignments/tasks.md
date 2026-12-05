@@ -24,7 +24,7 @@
 ## 5. Cleanup and integration
 
 - [x] 5.1 Remove unused `.figma-*` CSS once screens no longer reference it; verify `pnpm --filter @bobal/web typecheck` and `build` succeed
-- [ ] 5.2 Spot-check Home, Theater, and Checkout at ~1440px and ~390px against Figma screenshots; verify no header clipping, stretched icons, or broken section order
+- [x] 5.2 Spot-check Home, Theater, and Checkout at ~1440px and ~390px against Figma screenshots; verify no header clipping, stretched icons, or broken section order
 
 ## Workflow follow-up
 

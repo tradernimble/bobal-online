@@ -10,6 +10,49 @@ interface ShowPageProps {
 const ctaClass =
   "inline-flex min-h-[61px] w-full items-center justify-center rounded-bobal border-0 bg-bobal-orange px-7 font-poppins text-xl font-bold text-white hover:bg-[#e4570c]";
 
+/** Figma `296:814` Elsewhere grid — used when catalog has fewer than four related shows. */
+const elsewhereFallback = [
+  {
+    id: "elsewhere-bakshi",
+    href: "/category/theatres",
+    title: "Bakshi Jagabandhu",
+    tag: "Theater",
+    blurb: "Folk cycle from Ganjam, staged in Cuttack",
+    image: "/figma/elsewhere-1.png",
+  },
+  {
+    id: "elsewhere-lagoon",
+    href: "/category/resorts",
+    title: "Lagoon rooms, Jaydev Vihar",
+    tag: "Stay",
+    blurb: "City resort after the show",
+    image: "/figma/elsewhere-2.png",
+  },
+  {
+    id: "elsewhere-konark",
+    href: "/category/eco-retreats",
+    title: "Konark Eco Retreat",
+    tag: "Eco-retreat",
+    blurb: "Ramchandi tents · 2 nights typical",
+    image: "/figma/elsewhere-3.png",
+  },
+  {
+    id: "elsewhere-theatres",
+    href: "/category/theatres",
+    title: "Theatres",
+    tag: "Activity",
+    blurb: "Odissi, jatra, and the night’s play",
+    image: "/figma/elsewhere-4.png",
+  },
+] as const;
+
+function formatClock(value: string) {
+  return new Date(value).toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default async function ShowPage({ params }: ShowPageProps) {
   const { showId } = await params;
   const show = await getCatalogShow(showId);
@@ -32,7 +75,20 @@ export default async function ShowPage({ params }: ShowPageProps) {
     : formatPrice(firstTicket?.price ?? show.startingPrice);
   const showDate = firstSlot?.startsAt ?? firstSlot?.dateTime;
   const media = show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl ?? "/figma/upcoming-main.png";
-  const elsewhere = related.filter((item) => item.id !== show.id).slice(0, 4);
+  const relatedCards = related
+    .filter((item) => item.id !== show.id)
+    .slice(0, 4)
+    .map((item) => ({
+      id: item.id,
+      href: `/shows/${encodeURIComponent(item.id)}`,
+      title: showTitle(item),
+      tag: item.category === "theatres" || !item.category
+        ? "Theater"
+        : item.category.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      blurb: item.description ?? item.venue?.name ?? "Odisha",
+      image: item.imageUrl ?? item.coverImageUrl ?? item.mediaUrl ?? "/figma/cat-theatres.png",
+    }));
+  const elsewhereCards = relatedCards.length >= 4 ? relatedCards : [...elsewhereFallback];
   const dateLabel = showDate
     ? new Date(showDate).toLocaleDateString("en-IN", {
         weekday: "long",
@@ -40,12 +96,17 @@ export default async function ShowPage({ params }: ShowPageProps) {
         month: "long",
       })
     : "Sunday, 20th December";
+  const endsAt = (firstSlot as { endsAt?: string } | undefined)?.endsAt;
   const timeLabel = showDate
-    ? new Date(showDate).toLocaleTimeString("en-IN", {
-        hour: "numeric",
-        minute: "2-digit",
-      })
+    ? endsAt
+      ? `${formatClock(showDate)} – ${formatClock(endsAt)}`
+      : formatClock(showDate)
     : "6:30 – 8:30";
+  const tagline = "Odissi, jatra, and the night’s play";
+  const bodyCopy = show.description
+    && show.description !== tagline
+    ? show.description
+    : "Odissi, jatra, and the night’s play — book your seat and walk into Ravindra Mandap without the queue scramble.";
 
   return (
     <main id="main-content" className="min-h-screen bg-white font-poppins text-[#111]" data-node-id="296:814">
@@ -61,21 +122,18 @@ export default async function ShowPage({ params }: ShowPageProps) {
           <img className="block min-h-[480px] w-full object-cover" src={media} alt="" />
         </div>
         <div>
-          <p className="m-0 mb-2 font-poppins text-lg font-medium text-bobal-teal">
-            {show.category ?? "Theater"}
-          </p>
           <h1 className="m-0 mb-[18px] font-poppins text-[clamp(36px,4vw,56px)] font-bold leading-[1.05] tracking-tight text-bobal-teal">
             {showTitle(show)}
           </h1>
-          <p className="m-0 mb-1 font-poppins text-base font-medium leading-[1.4] text-bobal-ink">
-            {show.description ?? "Odissi, jatra, and the night's play"}
+          <p className="m-0 mb-1 font-poppins text-xl font-medium leading-[1.4] text-bobal-teal">
+            {tagline}
           </p>
 
           <div className="mt-6 grid gap-4">
             <div className="flex items-start gap-3">
-              <IconBox src="/figma/icon-map-pin.svg" size={22} className="mt-0.5" />
+              <IconBox src="/figma/icon-map-pin-ink.svg" size={22} className="mt-0.5" />
               <div>
-                <p className="m-0 font-poppins text-base font-bold text-bobal-teal">
+                <p className="m-0 font-poppins text-base font-bold text-bobal-ink">
                   {show.venue?.name ?? show.venueName ?? "Ravindra Mandap"}
                 </p>
                 <p className="m-0 text-sm text-[#67756d]">
@@ -84,20 +142,19 @@ export default async function ShowPage({ params }: ShowPageProps) {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <IconBox src="/figma/icon-calendar.svg" size={22} />
-              <p className="m-0 font-poppins text-base font-medium text-bobal-ink">{dateLabel}</p>
+              <IconBox src="/figma/icon-calendar-ink.svg" size={22} />
+              <p className="m-0 font-poppins text-base font-semibold text-bobal-ink">{dateLabel}</p>
             </div>
             <div className="flex items-center gap-3">
-              <IconBox src="/figma/icon-calendar.svg" size={22} />
-              <span className="inline-flex min-h-10 items-center rounded-bobal border border-bobal-teal/25 bg-bobal-teal/5 px-3.5 font-poppins text-sm font-bold text-bobal-teal">
+              <IconBox src="/figma/icon-clock-ink.svg" size={22} />
+              <span className="inline-flex min-h-[40px] items-center rounded-bobal border-2 border-[#dde3e4] bg-white px-3.5 font-poppins text-sm font-semibold text-bobal-ink">
                 {timeLabel}
               </span>
             </div>
           </div>
 
           <p className="mt-6 max-w-[520px] font-poppins text-sm leading-[1.7] text-[#67756d]">
-            {show.description
-              ?? "Odissi, jatra, and the night's play — book your seat and walk into Ravindra Mandap without the queue scramble."}
+            {bodyCopy}
           </p>
 
           <p className="my-[18px] font-poppins text-[28px] font-bold leading-[1.2] text-bobal-ink">
@@ -120,28 +177,28 @@ export default async function ShowPage({ params }: ShowPageProps) {
           Popular activities
         </p>
         <div className="mx-auto grid max-w-content grid-cols-1 gap-[22px] sm:grid-cols-2 xl:grid-cols-4">
-          {(elsewhere.length ? elsewhere : related.slice(0, 4)).map((item) => (
+          {elsewhereCards.map((item) => (
             <Link
               className="relative block min-h-[485px] overflow-hidden rounded-bobal-card text-white shadow-[0_10px_28px_rgba(0,0,0,0.14)]"
-              href={`/shows/${encodeURIComponent(item.id)}`}
+              href={item.href}
               key={item.id}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 className="absolute inset-0 size-full object-cover"
-                src={item.imageUrl ?? item.coverImageUrl ?? item.mediaUrl ?? "/figma/cat-theatres.png"}
+                src={item.image}
                 alt=""
               />
               <div className="absolute inset-0 bg-gradient-to-b from-black/5 from-35% to-black/72" />
               <span className="absolute top-6 left-[22px] z-[2] inline-flex min-h-9 min-w-[77px] items-center justify-center rounded-[50px] bg-bobal-orange/30 px-3.5 py-2 font-poppins text-sm font-medium tracking-wide text-white">
-                {item.category ?? "Theater"}
+                {item.tag}
               </span>
               <div className="absolute right-[18px] bottom-7 left-[18px] z-[1] text-center">
                 <h3 className="mb-2 font-poppins text-[28px] font-semibold leading-[1.2] text-white">
-                  {showTitle(item)}
+                  {item.title}
                 </h3>
                 <p className="m-0 font-poppins text-sm font-medium leading-[1.35] tracking-wide text-white">
-                  {item.description ?? item.venue?.name ?? "Odisha"}
+                  {item.blurb}
                 </p>
               </div>
             </Link>

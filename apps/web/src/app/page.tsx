@@ -211,7 +211,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               <span className="absolute top-6 left-[22px] inline-flex h-9 items-center rounded-[50px] bg-bobal-orange/30 px-[18px] font-poppins text-[16px] font-medium tracking-[0.8px]">
                 {card.tag}
               </span>
-              <span className="absolute inset-x-[31px] bottom-[179px] font-poppins text-[32px] font-semibold leading-[40px]">
+              <span className="absolute inset-x-[11px] bottom-[179px] font-poppins text-[32px] font-semibold leading-[40px] text-balance">
                 {card.title}
               </span>
               <span className="absolute inset-x-[31px] top-[321px] font-poppins text-[16px] font-medium leading-[1.5] tracking-[0.8px]">
