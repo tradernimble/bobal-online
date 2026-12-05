@@ -7,6 +7,30 @@
 - **API implementation conventions:** Monetary values use integer paise; refresh tokens use server-side hashed rotation with short-lived JWT access tokens; Razorpay signatures/webhooks gate confirmation; notification failures are logged without rolling back confirmed bookings.
 - **Mobile API integration:** Expo uses the shared `/api/v1` contract, SecureStore token storage, one refresh retry, Razorpay-hosted payment UI, and the shared confirmed-ticket records.
 
+### 2026-12-05 — Basher: WhatsApp Cloud API env configured
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Outcome:** configured + verified (send path live; Meta rejected recipient)
+
+#### What shipped
+
+- Wrote live Cloud API credentials into root `.env` only (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID=1491316087400495`, `WHATSAPP_TEMPLATE_NAME=bobalticketqr`, `WHATSAPP_TEMPLATE_LOCALE=en`). No commit.
+- Confirmed `notifications.service.ts` already POSTs Graph `v21.0/{phoneId}/messages` with body params: show title, venue name, startsAt ISO, ticketReference.
+- Restarted API (`node apps/api/dist/main.js`) so process.env picked up new vars (prior listener on :3001 was stale).
+
+#### Live verification
+
+- Triggered `POST /api/v1/notifications/booking-confirmation` for confirmed booking `98194de8-9b94-42ea-920e-5b1cf774dacc`.
+- `notification_logs` WhatsApp channel: **failed** with Meta `(#131030) Recipient phone number not in allowed list`.
+- Email channel independently **sent** (not blocking WhatsApp).
+- This is NOT a template-shape / body-param mismatch. Credentials + Graph path work; sandbox/allowlist blocks the recipient (`7418529630`).
+
+#### Escalation
+
+- Coordinator: add test recipient(s) in Meta WhatsApp allowed list (or use a production-ready WABA number), then re-hit the notifications endpoint.
+- Optional for Rusty only if product wants E.164 normalization (prefix country code) — current Meta error is allowlist, not format.
+
 ### 2026-12-05 — OpenSpec archive — web-ui-tailwind-alignments (+ platform follow-up)
 
 - **From:** Danny (Lead / Architect)
