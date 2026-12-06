@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { TicketQr } from "@/components/ticket-qr";
+import { TicketSummary } from "@/components/ticket-summary";
 
 interface ConfirmationPageProps {
   searchParams: Promise<{
@@ -14,11 +16,10 @@ interface ConfirmationPageProps {
 }
 
 export default async function ConfirmationPage({ searchParams }: ConfirmationPageProps) {
-  const { bookingId, ticketReference, status, show, ticket, quantity, venue, showtime } = await searchParams;
+  const details = await searchParams;
+  const { bookingId, ticketReference, status, show, ticket, venue, showtime } = details;
   const confirmed = status === "confirmed";
-  const formattedShowtime = showtime
-    ? new Date(showtime).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
-    : undefined;
+  const canShare = Boolean(bookingId || ticketReference || show || ticket || venue || showtime);
   return (
     <main id="main-content" className="confirmation-page">
       <Link className="wordmark" href="/">bobal<span>.</span></Link>
@@ -27,16 +28,8 @@ export default async function ConfirmationPage({ searchParams }: ConfirmationPag
         <p className="eyebrow dark-eyebrow">{confirmed ? "BOOKING CONFIRMED" : "PAYMENT PROCESSING"}</p>
         <h1>{confirmed ? "You’re all set." : "We’re checking your booking."}</h1>
         <p>{confirmed ? "Your ticket is ready. Keep this reference handy when you arrive." : "Your payment is being confirmed. Check back shortly for your ticket details."}</p>
-        {(show || ticket || venue || formattedShowtime) && (
-          <dl className="confirmation-details">
-            {show && <div><dt>Experience</dt><dd>{show}</dd></div>}
-            {ticket && <div><dt>Tickets</dt><dd>{ticket}{quantity ? ` × ${quantity}` : ""}</dd></div>}
-            {venue && <div><dt>Venue</dt><dd>{venue}</dd></div>}
-            {formattedShowtime && <div><dt>Date &amp; time</dt><dd>{formattedShowtime}</dd></div>}
-          </dl>
-        )}
-        {ticketReference && <div className="ticket-reference"><span>Ticket reference</span><strong>{ticketReference}</strong></div>}
-        {bookingId && <p className="booking-id">Booking ID: {bookingId}</p>}
+        <TicketSummary {...details} />
+        {confirmed && canShare && <TicketQr details={details} />}
         <Link className="primary-button" href="/">Back to experiences</Link>
       </section>
     </main>
