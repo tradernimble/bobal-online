@@ -7,6 +7,120 @@
 - **API implementation conventions:** Monetary values use integer paise; refresh tokens use server-side hashed rotation with short-lived JWT access tokens; Razorpay signatures/webhooks gate confirmation; notification failures are logged without rolling back confirmed bookings.
 - **Mobile API integration:** Expo uses the shared `/api/v1` contract, SecureStore token storage, one refresh retry, Razorpay-hosted payment UI, and the shared confirmed-ticket records.
 
+### 2026-12-05 — Rusty: P1 admin bookings include payment + confirmation status
+
+- **From:** Rusty (Full-Stack Dev)
+- **Status:** accepted
+- **Date:** 2026-12-05
+- **Task:** P1 admin-catalog — OpenSpec “View bookings for operations”
+- **Supersedes (payment omission only):** Basher P1 note deferred payment onto a separate entity; Danny REJECTED that gap. Basher is locked out of revising that artifact. This note is the revision owner’s OpenSpec-aligned shape. Leave `basher-p1-admin-api.md` as rejected history.
+
+#### Requirement (OpenSpec `admin-catalog`)
+
+Admins MUST list bookings for a show or date range **with payment and confirmation status**.
+
+Omitting payment from the admin bookings response is **not OK**.
+
+#### Response shape (both endpoints)
+
+`GET /admin/bookings` and `GET /admin/shows/:showId/bookings` share one service path (`AdminService.listBookings`).
+
+```json
+{
+  "meta": {
+    "dateFilterField": "createdAt",
+    "from": null,
+    "to": null
+  },
+  "bookings": [
+    {
+      "id": "…",
+      "status": "confirmed",
+      "confirmationStatus": "confirmed",
+      "attendeeName": "…",
+      "attendeeMobile": "…",
+      "attendeeEmail": null,
+      "quantity": 2,
+      "ticketTotalPaise": "10000",
+      "platformFeePaise": 4900,
+      "gstPaise": 882,
+      "totalPaise": "15782",
+      "ticketReference": "…",
+      "showtime": { },
+      "ticketType": { },
+      "user": { },
+      "payment": {
+        "id": "…",
+        "status": "captured",
+        "amountPaise": "15782",
+        "providerOrderId": "order_…",
+        "providerPaymentId": "pay_…"
+      }
+    }
+  ]
+}
+```
+
+##### Field semantics
+
+| Field | Meaning |
+|-------|---------|
+| `status` | Booking lifecycle / confirmation status (`pending_payment` \| `confirmed` \| `cancelled` \| `expired` \| `failed`) — unchanged entity field |
+| `confirmationStatus` | Explicit alias of `status` for ops/UI clarity (same enum value) |
+| `payment` | Ops summary from `payments` joined on `payment.booking_id = booking.id`, or **`null`** when no payment row exists yet |
+| `payment.status` | Payment entity status (`created` \| `authorized` \| `captured` \| `failed`) |
+| `payment.amountPaise` / provider ids | Included for ops when a payment row exists; signature is **not** exposed |
+
+##### Join rule
+
+- `leftJoinAndMapOne` of `Payment` by `bookingId`
+- Bookings with no payment → `payment: null` (and no fabricated payment status)
+
+##### Unchanged (out of this revision)
+
+- Publish completeness gate, cities upsert-by-slug, fee settings paise/basis-points — not rebuilt here
+- Date filter remains `booking.createdAt` via optional `from` / `to`
+- Admin React UI deferred until after API re-APPROVE
+
+#### Why
+
+Closes Danny REJECT of Basher P1 against OpenSpec admin-catalog: listing bookings without payment status fails the SHALL.
+
+### 2026-12-05 — Linus: P1 admin UI slice
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted
+- **Date:** 2026-12-05
+- **Task:** P1 admin-catalog UI (multi showtimes/tickets, cities, fees, bookings ops)
+
+#### Decisions
+
+##### Admin page sections
+
+`AdminCatalog` uses an in-page tab strip: **Shows | Cities | Fees | Bookings**. Functional ops UX only — not a Figma customer rebuild.
+
+##### Multi showtimes + ticket types
+
+Create/edit show form holds a draft list of showtimes, each with one or more ticket types. Saves via existing `POST/PATCH admin/showtimes` and `admin/ticket-types` (no contract change). Empty start-time rows are skipped on save.
+
+##### Cities & fees
+
+- Cities: `GET/POST/PATCH admin/cities` (JWT). Show form city select uses admin cities (active preferred), not public catalog fallback alone.
+- Fees: `GET` + `PUT admin/fee-settings`. UI labels paise + GST basis points explicitly.
+
+##### Bookings ops
+
+Parses `{ meta, bookings }` from `GET admin/bookings` / `admin/shows/:showId/bookings` with optional `from`/`to` (maps date inputs to ISO on `createdAt`). Table shows `confirmationStatus` and `payment` (object or “none” when null). Does not treat the response as a bare array (helper still guards older shapes).
+
+##### Publish + auth UX
+
+- Client pre-checks publish readiness (≥1 showtime + ticket inventory &gt; 0) and surfaces API 400 messages on gate failure.
+- `GET admin/shows` failure no longer falls back to public `catalog/shows`; error is shown instead.
+
+#### Why
+
+Closes remaining P1 admin UI against Danny-APPROVED API (Basher + Rusty bookings payment revision).
+
 ### 2026-12-05 — Basher: Admin user provisioning via seed
 
 - **From:** Basher (Platform Dev)

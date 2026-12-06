@@ -217,3 +217,119 @@ export function formatPaise(value?: number | string) {
 export function showTitle(show: CatalogShow) {
   return show.title ?? show.name ?? "Experience";
 }
+
+export type AdminCity = {
+  id: string;
+  name: string;
+  slug: string;
+  active?: boolean;
+};
+
+export type AdminFeeSetting = {
+  id?: string;
+  platformFeePaise: number;
+  gstBasisPoints: number;
+  active?: boolean;
+};
+
+export type AdminBookingPayment = {
+  id: string;
+  status: string;
+  amountPaise: string | number;
+  providerOrderId?: string | null;
+  providerPaymentId?: string | null;
+} | null;
+
+export type AdminBooking = {
+  id: string;
+  status?: string;
+  confirmationStatus?: string;
+  attendeeName?: string;
+  attendeeMobile?: string;
+  attendeeEmail?: string | null;
+  quantity?: number;
+  ticketTotalPaise?: string | number;
+  platformFeePaise?: string | number;
+  gstPaise?: string | number;
+  totalPaise?: string | number;
+  ticketReference?: string;
+  createdAt?: string;
+  showtime?: {
+    id?: string;
+    startsAt?: string;
+    show?: { id?: string; title?: string; name?: string };
+  };
+  ticketType?: { id?: string; name?: string };
+  user?: { id?: string; name?: string; email?: string };
+  payment: AdminBookingPayment;
+};
+
+export type AdminBookingsResponse = {
+  meta: {
+    dateFilterField: string;
+    from: string | null;
+    to: string | null;
+  };
+  bookings: AdminBooking[];
+};
+
+function authHeaders(token: string): HeadersInit {
+  return { Authorization: `Bearer ${token}` };
+}
+
+export async function getAdminCities(token: string): Promise<AdminCity[]> {
+  const result = await apiRequest<AdminCity[] | { cities?: AdminCity[]; data?: AdminCity[] }>(
+    "admin/cities",
+    { headers: authHeaders(token) },
+  );
+  if (Array.isArray(result)) return result;
+  return result.cities ?? result.data ?? [];
+}
+
+export async function getAdminFeeSetting(token: string): Promise<AdminFeeSetting | null> {
+  return apiRequest<AdminFeeSetting | null>("admin/fee-settings", {
+    headers: authHeaders(token),
+  });
+}
+
+export async function upsertAdminFeeSetting(
+  token: string,
+  body: Partial<AdminFeeSetting>,
+): Promise<AdminFeeSetting> {
+  return apiRequest<AdminFeeSetting>("admin/fee-settings", {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getAdminBookings(
+  token: string,
+  opts: { showId?: string; from?: string; to?: string } = {},
+): Promise<AdminBookingsResponse> {
+  const params = new URLSearchParams();
+  if (opts.from) params.set("from", opts.from);
+  if (opts.to) params.set("to", opts.to);
+  const query = params.toString();
+  const path = opts.showId
+    ? `admin/shows/${encodeURIComponent(opts.showId)}/bookings${query ? `?${query}` : ""}`
+    : `admin/bookings${query ? `?${query}` : ""}`;
+  const result = await apiRequest<AdminBookingsResponse | AdminBooking[]>(path, {
+    headers: authHeaders(token),
+  });
+  // Contract is `{ meta, bookings }`; guard against a bare array from older servers.
+  if (Array.isArray(result)) {
+    return {
+      meta: { dateFilterField: "createdAt", from: opts.from ?? null, to: opts.to ?? null },
+      bookings: result,
+    };
+  }
+  return {
+    meta: result.meta ?? {
+      dateFilterField: "createdAt",
+      from: opts.from ?? null,
+      to: opts.to ?? null,
+    },
+    bookings: Array.isArray(result.bookings) ? result.bookings : [],
+  };
+}
