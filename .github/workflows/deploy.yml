@@ -1,0 +1,73 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: bobal-online-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Start SSH agent
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Trust the VPS host key
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          test -n "$VPS_HOST"
+          port="${VPS_PORT:-22}"
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "$port" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Sync the app
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          test -n "$VPS_USER"
+          test -n "$VPS_APP_DIR"
+          port="${VPS_PORT:-22}"
+          ssh -p "$port" -o StrictHostKeyChecking=yes "${VPS_USER}@${VPS_HOST}" "mkdir -p $(printf '%q' "$VPS_APP_DIR")"
+          rsync -az --delete \
+            --exclude .git \
+            --exclude node_modules \
+            --exclude .env \
+            --exclude '.env.*' \
+            --exclude apps/api/dist \
+            --exclude apps/web/.next \
+            --exclude .expo \
+            -e "ssh -p ${port} -o StrictHostKeyChecking=yes" \
+            ./ "${VPS_USER}@${VPS_HOST}:${VPS_APP_DIR}/"
+
+      - name: Build and restart bobal-online
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          port="${VPS_PORT:-22}"
+          ssh -p "$port" -o StrictHostKeyChecking=yes "${VPS_USER}@${VPS_HOST}" \
+            "bash -s -- $(printf '%q' "$VPS_APP_DIR")" \
+            < .github/scripts/vps-deploy.sh
