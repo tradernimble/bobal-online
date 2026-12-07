@@ -1,11 +1,14 @@
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { ConfigService } from "@nestjs/config";
+import { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
+import { uploadsDir, uploadsPublicPrefix } from "./uploads-path";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  app.useStaticAssets(uploadsDir, { prefix: uploadsPublicPrefix });
   const config = app.get(ConfigService);
 
   app.setGlobalPrefix("api/v1");

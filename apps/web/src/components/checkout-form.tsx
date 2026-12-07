@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   apiRequest,
@@ -71,7 +71,7 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
     preferredShowtime ?? slots[0]?.id ?? "",
   );
   const selectedSlot = slots.find((slot) => slot.id === selectedShowtime) ?? slots[0];
-  const tickets = selectedSlot?.ticketTypes ?? [];
+  const tickets = (selectedSlot?.ticketTypes ?? []).filter((item) => item.active !== false);
   const [ticketId, setTicketId] = useState(tickets[0]?.id ?? "");
   const ticket = tickets.find((item) => item.id === ticketId) ?? tickets[0];
   const [quantity, setQuantity] = useState(1);
@@ -91,9 +91,12 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
     : ticket?.price;
   const availableTickets = ticket?.remaining ?? ticket?.inventory;
   const maxQuantity = Math.min(10, availableTickets ?? 10);
-  const feePreview = useMemo(() => {
-    return price ?? 0;
-  }, [price]);
+  const unitPaise = pricePaise !== undefined
+    ? Number(pricePaise)
+    : price !== undefined
+      ? Math.round(price * 100)
+      : undefined;
+  const previewPaise = unitPaise !== undefined && Number.isFinite(unitPaise) ? unitPaise * quantity : undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -265,44 +268,32 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
                 ))}
               </select>
             </label>
-            <div>
-              <span className={labelClass}>Select Type of Ticket</span>
-              {tickets.length > 0 ? (
-                <div className="mt-2 flex flex-wrap gap-2.5" role="radiogroup" aria-label="Ticket type">
-                  {tickets.map((item) => {
+            <label className={labelClass}>
+              Select Type of Ticket
+              <select
+                className={fieldClass}
+                value={ticket?.id ?? ""}
+                disabled={tickets.length === 0}
+                required={tickets.length > 0}
+                onChange={(event) => setTicketId(event.target.value)}
+              >
+                {tickets.length === 0 ? (
+                  <option value="">No ticket types for this showtime</option>
+                ) : (
+                  tickets.map((item) => {
                     const itemPrice = item.pricePaise !== undefined || item.priceInPaise !== undefined
                       ? formatPaise(item.pricePaise ?? item.priceInPaise)
                       : formatPrice(item.price);
-                    const selected = (ticket?.id ?? "") === item.id;
+                    const soldOut = item.remaining === 0 || item.inventory === 0;
                     return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`inline-flex min-h-12 items-center gap-2 rounded-bobal border px-4 font-poppins text-sm ${
-                          selected
-                            ? "border-bobal-teal bg-bobal-teal text-white"
-                            : "border-[#dcded7] bg-white text-bobal-teal"
-                        }`}
-                        disabled={item.remaining === 0 || item.inventory === 0}
-                        onClick={() => setTicketId(item.id)}
-                      >
-                        <span
-                          className={`size-4 rounded-full border-2 ${
-                            selected
-                              ? "border-white shadow-[inset_0_0_0_4px_white]"
-                              : "border-bobal-teal/45"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        {itemPrice}
-                      </button>
+                      <option key={item.id} value={item.id} disabled={soldOut}>
+                        {item.name} — {itemPrice}{soldOut ? " (sold out)" : ""}
+                      </option>
                     );
-                  })}
-                </div>
-              ) : (
-                <p className="inline-notice mt-2">Ticket types will be available when this show is configured for booking.</p>
-              )}
-            </div>
+                  })
+                )}
+              </select>
+            </label>
             <label className={`${labelClass} sm:col-span-2`}>
               Email address
               <input
@@ -323,7 +314,8 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
                   onChange={(event) => {
                     setSelectedShowtime(event.target.value);
                     const nextSlot = slots.find((slot) => slot.id === event.target.value);
-                    setTicketId(nextSlot?.ticketTypes?.[0]?.id ?? "");
+                    const nextTickets = (nextSlot?.ticketTypes ?? []).filter((item) => item.active !== false);
+                    setTicketId(nextTickets[0]?.id ?? "");
                     setQuantity(1);
                   }}
                 >
@@ -382,25 +374,21 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
         <div className="mt-4 flex justify-between gap-3 border-b border-[#e9e3d8] py-3 text-sm">
           <span>Tickets</span>
           <strong className="text-right text-bobal-teal">
-            {bookedAmounts ? formatPaise(bookedAmounts.ticketTotalPaise) : price !== undefined ? formatPrice(feePreview * quantity) : "—"}
-          </strong>
-        </div>
-        <div className="flex justify-between gap-3 border-b border-[#e9e3d8] py-3 text-sm">
-          <span>Bobal fee</span>
-          <strong className="text-right text-bobal-teal">
-            {bookedAmounts ? formatPaise(bookedAmounts.platformFeePaise) : "After hold"}
-          </strong>
-        </div>
-        <div className="flex justify-between gap-3 border-b border-[#e9e3d8] py-3 text-sm">
-          <span>GST</span>
-          <strong className="text-right text-bobal-teal">
-            {bookedAmounts ? formatPaise(bookedAmounts.gstPaise) : "After hold"}
+            {bookedAmounts
+              ? formatPaise(bookedAmounts.ticketTotalPaise)
+              : previewPaise !== undefined
+                ? formatPaise(previewPaise)
+                : "—"}
           </strong>
         </div>
         <div className="mt-2 flex justify-between gap-3 py-3 text-[15px] font-bold text-bobal-teal">
           <span>To Pay</span>
           <strong className="font-poppins text-xl font-extrabold">
-            {bookedAmounts ? formatPaise(bookedAmounts.totalPaise) : "After hold"}
+            {bookedAmounts
+              ? formatPaise(bookedAmounts.totalPaise)
+              : previewPaise !== undefined
+                ? formatPaise(previewPaise)
+                : "—"}
           </strong>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}

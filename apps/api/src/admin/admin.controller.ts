@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Put, Query, UploadedFiles, UseGuards, UseInterceptors } from "@nestjs/common";
+import { FilesInterceptor } from "@nestjs/platform-express";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -8,7 +9,7 @@ import { UserRole } from "../users/entities/user.entity";
 import { Show } from "../catalog/entities/show.entity";
 import { Showtime } from "../catalog/entities/showtime.entity";
 import { TicketType } from "../catalog/entities/ticket-type.entity";
-import { AdminService } from "./admin.service";
+import { AdminService, type UploadedShowImage } from "./admin.service";
 import {
   CreateCityDto,
   CreateShowDto,
@@ -49,6 +50,23 @@ export class AdminController {
 
   @Patch("shows/:id") updateShow(@Param("id") id: string, @Body() body: UpdateShowDto) {
     return this.admin.updateShow(id, body);
+  }
+
+  /** Store one or more show images on local disk. The first stored image remains the card image. */
+  @Post("shows/:id/images")
+  @UseInterceptors(FilesInterceptor("images", 12, {
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (_req, file, callback) => {
+      const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+      if (!allowed.includes(file.mimetype)) {
+        callback(new BadRequestException("Only JPEG, PNG, WEBP, or GIF images can be uploaded."), false);
+        return;
+      }
+      callback(null, true);
+    },
+  }))
+  addShowImages(@Param("id") id: string, @UploadedFiles() files: UploadedShowImage[]) {
+    return this.admin.addShowImages(id, files ?? []);
   }
 
   @Get("shows")

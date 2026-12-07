@@ -81,13 +81,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   const cityValue = cities.find((item) => item.name === city || item.slug === city)?.name ?? city;
   const featured = shows[0];
-  const sideShows = shows.slice(1, 3);
+  const upcomingShows = shows;
+  const upcomingScrolls = upcomingShows.length > 3;
   const elsewhereShows = shows.slice(featured ? 3 : 0, featured ? 7 : 4);
-  const featuredHref = featured
-    ? `/shows/${encodeURIComponent(featured.id)}`
-    : `/category/theatres?city=${encodeURIComponent(city)}`;
-  const featuredPrice = startingPriceCopy(featured);
-  const featuredDate = formatShowDate(featured) ?? (featured ? "Date soon" : null);
 
   return (
     <main id="main-content" className="min-h-screen bg-white font-poppins text-[#111]" data-node-id="296:444">
@@ -163,75 +159,21 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               </p>
             </div>
           ) : (
-            <div className="mt-[62px] grid grid-cols-[437fr_653fr_437fr] items-center gap-[36.5px] max-lg:grid-cols-1 max-lg:gap-6">
-              {sideShows[0] ? (
-                <UpcomingSide
-                  title={showTitle(sideShows[0])}
-                  image={showMedia(sideShows[0], "/figma/upcoming-annapunna.png")}
-                  href={`/shows/${encodeURIComponent(sideShows[0].id)}`}
-                  subtitle={formatShowDate(sideShows[0]) ?? "Book now"}
-                />
-              ) : (
-                <div aria-hidden="true" />
-              )}
-
-              <article className="relative h-[462px] rounded-bobal-card bg-bobal-teal text-white shadow-[0_0_6px_rgba(0,0,0,0.5)] max-lg:order-first max-md:h-auto max-md:pb-8">
-                <div className="absolute inset-y-0 left-0 w-[47.63%] overflow-hidden rounded-bobal-card max-md:relative max-md:h-[280px] max-md:w-full">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className="absolute inset-y-0 left-[-62.38%] h-full w-[222.5%] max-w-none object-cover"
-                    src={showMedia(featured, "/figma/hero-feature.png")}
-                    alt=""
-                  />
-                </div>
-                <div className="absolute top-[53px] right-5 left-[52.91%] max-md:static max-md:px-6 max-md:pt-6">
-                  <h3 className="m-0 line-clamp-2 font-poppins text-[32px] font-bold leading-[40px] tracking-normal text-white">
-                    {showTitle(featured)}
-                  </h3>
-                  <p className="mt-[5px] truncate font-poppins text-[16px] font-medium leading-[40px]">
-                    {featured.description ?? featured.category ?? "Live experience"}
-                  </p>
-                  <p className="mt-[17px] flex h-[45px] items-center gap-2 font-poppins text-[18px] font-medium leading-[45px] whitespace-nowrap">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img className="size-[30px] shrink-0" src="/figma/icon-map-pin.svg" alt="" width={30} height={30} />
-                    <span className="truncate">{featured.venue?.name ?? featured.venueName ?? cityValue}</span>
-                  </p>
-                  <p className="mt-[5px] flex h-[45px] items-center gap-2 font-poppins text-[18px] font-medium leading-[45px] whitespace-nowrap">
-                    <span className="relative size-[30px] shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="absolute top-px left-px h-[27px] w-[27.64px]" src="/figma/icon-calendar.svg" alt="" width={28} height={27} />
-                    </span>
-                    <span>{featuredDate}</span>
-                  </p>
-                  <p className="mt-[10px] font-poppins text-[30px] font-medium leading-[45px]">
-                    {featuredPrice?.kind === "priced" ? (
-                      <>
-                        <strong className="font-bold">{featuredPrice.label}</strong>
-                        <span className="text-[20px]"> onwards</span>
-                      </>
-                    ) : (
-                      <span className="text-[22px]">{featuredPrice?.label ?? "Price on request"}</span>
-                    )}
-                  </p>
-                </div>
-                <Link
-                  className={`${orangeButton} absolute top-[361px] left-[52.91%] w-[266px] max-md:static max-md:mx-6 max-md:mt-4 max-md:w-[calc(100%-48px)]`}
-                  href={featuredHref}
+            <div
+              className={
+                upcomingScrolls
+                  ? "mt-[62px] flex flex-nowrap items-stretch gap-6 overflow-x-auto pb-4"
+                  : "mt-[62px] flex items-stretch gap-6 max-lg:flex-col"
+              }
+            >
+              {upcomingShows.map((show) => (
+                <div
+                  className={upcomingScrolls ? "w-[min(520px,85vw)] shrink-0" : "min-w-0 flex-1"}
+                  key={show.id}
                 >
-                  Book Now!
-                </Link>
-              </article>
-
-              {sideShows[1] ? (
-                <UpcomingSide
-                  title={showTitle(sideShows[1])}
-                  image={showMedia(sideShows[1], "/figma/upcoming-ramleela.png")}
-                  href={`/shows/${encodeURIComponent(sideShows[1].id)}`}
-                  subtitle={formatShowDate(sideShows[1]) ?? "Book now"}
-                />
-              ) : (
-                <div aria-hidden="true" />
-              )}
+                  <UpcomingEventCard show={show} cityValue={cityValue} />
+                </div>
+              ))}
             </div>
           )}
         </section>
@@ -317,29 +259,47 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   );
 }
 
-function UpcomingSide({
-  title,
-  image,
-  href,
-  subtitle,
-}: {
-  title: string;
-  image: string;
-  href: string;
-  subtitle: string;
-}) {
+function UpcomingEventCard({ show, cityValue }: { show: CatalogShow; cityValue: string }) {
+  const price = startingPriceCopy(show);
+  const dateLabel = formatShowDate(show) ?? "Date soon";
+  const href = `/shows/${encodeURIComponent(show.id)}`;
   return (
-    <Link
-      href={href}
-      className="block rounded-bobal-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-    >
-      <article className="relative h-[402px] overflow-hidden rounded-bobal-card text-center text-white">
+    <article className="flex h-[462px] overflow-hidden rounded-bobal-card bg-bobal-teal text-white shadow-[0_0_6px_rgba(0,0,0,0.5)] max-lg:h-auto max-lg:flex-col">
+      <div className="relative w-[47%] shrink-0 overflow-hidden max-lg:h-[240px] max-lg:w-full">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="absolute inset-0 size-full object-cover" src={image} alt="" />
-        <span className="absolute inset-0 bg-black/60" aria-hidden="true" />
-        <h3 className="absolute inset-x-0 top-[293px] m-0 font-poppins text-[36px] font-bold leading-[40px] tracking-normal text-white">{title}</h3>
-        <p className="absolute inset-x-0 top-[338px] m-0 font-poppins text-[20px] font-medium leading-[40px]">{subtitle}</p>
-      </article>
-    </Link>
+        <img className="absolute inset-0 size-full object-cover" src={showMedia(show, "/figma/hero-feature.png")} alt="" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col px-5 py-6">
+        <h3 className="m-0 line-clamp-2 font-poppins text-[28px] font-bold leading-9 tracking-normal text-white">
+          {showTitle(show)}
+        </h3>
+        <p className="mt-1 line-clamp-2 font-poppins text-[15px] font-medium leading-6 text-white/90">
+          {show.description ?? show.category ?? "Live experience"}
+        </p>
+        <p className="mt-4 flex items-center gap-2 font-poppins text-[16px] font-medium">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="size-[30px] shrink-0" src="/figma/icon-map-pin.svg" alt="" width={30} height={30} />
+          <span className="truncate">{show.venue?.name ?? show.venueName ?? cityValue}</span>
+        </p>
+        <p className="mt-1 flex items-center gap-2 font-poppins text-[16px] font-medium">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="size-[28px] shrink-0" src="/figma/icon-calendar.svg" alt="" width={28} height={27} />
+          <span className="truncate">{dateLabel}</span>
+        </p>
+        <p className="mt-2 font-poppins text-[26px] font-medium leading-10">
+          {price?.kind === "priced" ? (
+            <>
+              <strong className="font-bold">{price.label}</strong>
+              <span className="text-[18px]"> onwards</span>
+            </>
+          ) : (
+            <span className="text-[20px]">{price?.label ?? "Price on request"}</span>
+          )}
+        </p>
+        <Link className={`${orangeButton} mt-auto h-[56px] w-full shrink-0 text-[22px] max-lg:mt-4`} href={href}>
+          Book Now!
+        </Link>
+      </div>
+    </article>
   );
 }

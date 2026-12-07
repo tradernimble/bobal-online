@@ -9,17 +9,15 @@ import {
   formatPaise,
   getAdminBookings,
   getAdminCities,
-  getAdminFeeSetting,
   isAdminSession,
   readSession,
   showTitle,
-  upsertAdminFeeSetting,
   type AdminBooking,
   type AdminCity,
-  type AdminFeeSetting,
   type AuthSession,
   type CatalogShow,
 } from "@/lib/api";
+import { DateTimeField } from "@/components/date-time-field";
 
 const categoryLabels: Record<string, string> = {
   theatres: "Theatres",
@@ -29,7 +27,16 @@ const categoryLabels: Record<string, string> = {
   water: "Water",
 };
 
-type AdminSection = "shows" | "cities" | "fees" | "bookings";
+type AdminSection = "shows" | "cities" | "bookings";
+
+type PendingImage = { key: string; file: File; url: string };
+
+function showMediaList(show: CatalogShow | null): string[] {
+  if (!show) return [];
+  if (show.mediaUrls?.length) return show.mediaUrls.filter((url): url is string => Boolean(url));
+  const single = show.mediaUrl ?? show.imageUrl ?? show.coverImageUrl;
+  return single ? [single] : [];
+}
 
 interface AdminCatalogResponse {
   shows?: CatalogShow[];
@@ -183,7 +190,9 @@ export function AdminCatalog() {
   const [selectedCityId, setSelectedCityId] = useState("");
   const [showtimes, setShowtimes] = useState<ShowtimeDraft[]>([emptyShowtime()]);
   const [venueActive, setVenueActive] = useState(true);
-  const [feeSetting, setFeeSetting] = useState<AdminFeeSetting | null>(null);
+  const [keptMedia, setKeptMedia] = useState<string[]>([]);
+  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
+  const [draftShowId, setDraftShowId] = useState<string | null>(null);
   const [cityEditing, setCityEditing] = useState<AdminCity | null>(null);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [bookingShowId, setBookingShowId] = useState("");
@@ -214,11 +223,6 @@ export function AdminCatalog() {
     setShows(Array.isArray(result) ? result : result.shows ?? result.items ?? result.data ?? []);
   }, []);
 
-  const loadFees = useCallback(async (token: string) => {
-    const fees = await getAdminFeeSetting(token);
-    setFeeSetting(fees);
-  }, []);
-
   const loadBookings = useCallback(
     async (token: string, filters?: { showId?: string; from?: string; to?: string }) => {
       setBookingsLoading(true);
@@ -245,14 +249,14 @@ export function AdminCatalog() {
     const token = session.accessToken;
     void (async () => {
       try {
-        await Promise.all([loadShows(token), loadCities(token), loadFees(token)]);
+        await Promise.all([loadShows(token), loadCities(token)]);
         setError("");
       } catch (reason) {
         setShows([]);
         setError(reason instanceof Error ? reason.message : "Unable to load admin data.");
       }
     })();
-  }, [session, loadShows, loadCities, loadFees]);
+  }, [session, loadShows, loadCities]);
 
   useEffect(() => {
     setSelectedCityId(initialCityId ?? activeCities[0]?.id ?? cities[0]?.id ?? "");
@@ -261,9 +265,15 @@ export function AdminCatalog() {
   useEffect(() => {
     setShowtimes(showtimesFromShow(editing));
     setVenueActive(editing?.venue?.active !== false);
+    setKeptMedia(showMediaList(editing));
+    setPendingImages((current) => {
+      current.forEach((item) => URL.revokeObjectURL(item.url));
+      return [];
+    });
   }, [editing]);
 
   function beginEdit(show: CatalogShow) {
+    setDraftShowId(null);
     setEditing(show);
     setSection("shows");
     setError("");
@@ -271,6 +281,7 @@ export function AdminCatalog() {
   }
 
   function cancelEdit() {
+    setDraftShowId(null);
     setEditing(null);
     setShowtimes([emptyShowtime()]);
     setVenueActive(true);
@@ -488,24 +499,40 @@ export function AdminCatalog() {
       const venueId = resourceId(venue) ?? existingVenueId;
       if (!venueId) throw new Error("The venue API did not return an ID.");
 
-      const mediaUrl = String(fields.mediaUrl ?? "").trim() || undefined;
+      const existingShowId = editing?.id ?? draftShowId ?? undefined;
       const showPayload = {
         title: fields.title,
         category: fields.category,
         description: fields.description,
-        mediaUrl,
         venueId,
+        ...(existingShowId ? { mediaUrls: keptMedia } : {}),
       };
       const savedShow = await apiRequest<{ id: string }>(
-        editing ? `admin/shows/${encodeURIComponent(editing.id)}` : "admin/shows",
+        existingShowId ? `admin/shows/${encodeURIComponent(existingShowId)}` : "admin/shows",
         {
-          method: editing ? "PATCH" : "POST",
+          method: existingShowId ? "PATCH" : "POST",
           headers: tokenHeaders,
           body: JSON.stringify(showPayload),
         },
       );
-      const showId = resourceId(savedShow) ?? editing?.id;
+      const showId = resourceId(savedShow) ?? existingShowId;
       if (!showId) throw new Error("The show API did not return an ID.");
+      if (!editing) setDraftShowId(showId);
+
+      if (pendingImages.length) {
+        const imageBody = new FormData();
+        pendingImages.forEach((item) => imageBody.append("images", item.file));
+        try {
+          await apiRequest(`admin/shows/${encodeURIComponent(showId)}/images`, {
+            method: "POST",
+            headers: tokenHeaders,
+            body: imageBody,
+          });
+        } catch (reason) {
+          const apiMessage = reason instanceof Error ? reason.message : "Image upload failed.";
+          throw new Error(`Show saved, but images were not stored: ${apiMessage}`);
+        }
+      }
 
       for (const slot of slotsToSave) {
         const showtimePayload = {
@@ -570,6 +597,12 @@ export function AdminCatalog() {
             ? "Show created and published."
             : "Show, showtimes, and tickets created.",
       );
+      setPendingImages((current) => {
+        current.forEach((item) => URL.revokeObjectURL(item.url));
+        return [];
+      });
+      setKeptMedia([]);
+      setDraftShowId(null);
       setEditing(null);
       setShowtimes([emptyShowtime()]);
       setVenueActive(true);
@@ -647,37 +680,6 @@ export function AdminCatalog() {
     }
   }
 
-  async function saveFees(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session?.accessToken) return;
-    setPending(true);
-    setError("");
-    setMessage("");
-    const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
-    const platformFeePaise = Number(fields.platformFeePaise);
-    const gstBasisPoints = Number(fields.gstBasisPoints);
-    try {
-      if (!Number.isInteger(platformFeePaise) || platformFeePaise < 0) {
-        throw new Error("Platform fee must be a non-negative integer (paise).");
-      }
-      if (!Number.isInteger(gstBasisPoints) || gstBasisPoints < 0) {
-        throw new Error("GST must be a non-negative integer in basis points (1800 = 18%).");
-      }
-      const saved = await upsertAdminFeeSetting(session.accessToken, {
-        platformFeePaise,
-        gstBasisPoints,
-        active: true,
-      });
-      setFeeSetting(saved);
-      setMessage("Fee settings saved.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to save fee settings.");
-    } finally {
-      setPending(false);
-    }
-  }
-
   async function runBookingsQuery(opts: { announce?: boolean } = {}) {
     if (!session?.accessToken) return;
     setError("");
@@ -710,7 +712,7 @@ export function AdminCatalog() {
         <Link className="wordmark" href="/">bobal<span>.</span></Link>
         <section className="admin-auth-notice">
           <h1>Admin catalog</h1>
-          <p>Sign in with an admin account to manage shows, cities, fees, and bookings.</p>
+          <p>Sign in with an admin account to manage shows, cities, and bookings.</p>
           <Link className="primary-button" href="/signin">Sign in</Link>
         </section>
       </main>
@@ -771,7 +773,7 @@ export function AdminCatalog() {
         <section className="admin-intro">
           <p className="eyebrow dark-eyebrow">ADMIN</p>
           <h1>Manage experiences</h1>
-          <p>Create shows with multiple showtimes and ticket types, manage cities and fees, and review bookings.</p>
+          <p>Create shows with multiple showtimes and ticket types, manage cities, and review bookings.</p>
         </section>
 
         <nav className="admin-tabs" aria-label="Admin sections">
@@ -779,7 +781,6 @@ export function AdminCatalog() {
             [
               ["shows", "Shows"],
               ["cities", "Cities"],
-              ["fees", "Fees"],
               ["bookings", "Bookings"],
             ] as const
           ).map(([id, label]) => (
@@ -878,14 +879,71 @@ export function AdminCatalog() {
                 />
               </label>
               <label>
-                Image URL
+                Show images
                 <input
-                  name="mediaUrl"
-                  defaultValue={editing?.mediaUrl ?? editing?.imageUrl ?? ""}
-                  type="url"
-                  placeholder="https://"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  onChange={(event) => {
+                    const files = Array.from(event.target.files ?? []);
+                    if (!files.length) return;
+                    setPendingImages((current) => [
+                      ...current,
+                      ...files.map((file) => ({
+                        key: draftKey("img"),
+                        file,
+                        url: URL.createObjectURL(file),
+                      })),
+                    ]);
+                    event.target.value = "";
+                  }}
                 />
               </label>
+              <p className="admin-hint">
+                Upload one or more images. The first image is the one on the show card. A URL is not required.
+              </p>
+              {(keptMedia.length > 0 || pendingImages.length > 0) && (
+                <div className="admin-fields-row" style={{ marginTop: 12 }}>
+                  {keptMedia.map((url, index) => (
+                    <div key={url}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={url} alt="" style={{ width: "100%", height: 96, objectFit: "cover", borderRadius: 8 }} />
+                      <div className="admin-inline-actions">
+                        {index === 0 ? <span className="admin-hint">Card image</span> : null}
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setKeptMedia((current) => current.filter((item) => item !== url))}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {pendingImages.map((item, index) => (
+                    <div key={item.key}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.url} alt="" style={{ width: "100%", height: 96, objectFit: "cover", borderRadius: 8 }} />
+                      <div className="admin-inline-actions">
+                        {keptMedia.length === 0 && index === 0 ? <span className="admin-hint">Card image</span> : null}
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() =>
+                            setPendingImages((current) => {
+                              const target = current.find((image) => image.key === item.key);
+                              if (target) URL.revokeObjectURL(target.url);
+                              return current.filter((image) => image.key !== item.key);
+                            })
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="admin-slot-header">
                 <h3>Showtimes & tickets</h3>
@@ -914,20 +972,20 @@ export function AdminCatalog() {
                   <div className="admin-fields-row">
                     <label>
                       Starts at
-                      <input
-                        type="datetime-local"
+                      <DateTimeField
+                        ariaLabel={`Showtime ${slotIndex + 1} start`}
                         value={slot.startsAt}
-                        onChange={(event) => updateShowtime(slot.key, { startsAt: event.target.value })}
+                        onChange={(startsAt) => updateShowtime(slot.key, { startsAt })}
                         required={slot.active && slotIndex === 0}
                         disabled={!slot.active}
                       />
                     </label>
                     <label>
                       Ends at (optional)
-                      <input
-                        type="datetime-local"
+                      <DateTimeField
+                        ariaLabel={`Showtime ${slotIndex + 1} end`}
                         value={slot.endsAt}
-                        onChange={(event) => updateShowtime(slot.key, { endsAt: event.target.value })}
+                        onChange={(endsAt) => updateShowtime(slot.key, { endsAt })}
                         disabled={!slot.active}
                       />
                     </label>
@@ -1057,8 +1115,8 @@ export function AdminCatalog() {
                   name="publishImmediately"
                   type="checkbox"
                   defaultChecked={editing?.published ?? editing?.isPublished ?? false}
-                />{" "}
-                Publish this show
+                />
+                <span>Publish this show</span>
               </label>
               <p className="admin-hint">
                 Publish requires ≥1 showtime and ≥1 ticket type with inventory &gt; 0. API 400 messages are shown if the gate fails.
@@ -1168,8 +1226,8 @@ export function AdminCatalog() {
                   name="active"
                   type="checkbox"
                   defaultChecked={cityEditing?.active ?? true}
-                />{" "}
-                Active
+                />
+                <span>Active</span>
               </label>
               <div className="admin-form-actions">
                 <button className="primary-button" type="submit" disabled={pending}>
@@ -1219,53 +1277,6 @@ export function AdminCatalog() {
               )}
             </section>
           </div>
-        )}
-
-        {section === "fees" && (
-          <section className="admin-form admin-panel">
-            <h2>Fee settings</h2>
-            <p className="admin-hint">
-              Platform fee is stored in <strong>paise</strong> (₹1 = 100). GST uses{" "}
-              <strong>basis points</strong> (1800 = 18%). Checkout reads the active row.
-            </p>
-            <form onSubmit={saveFees}>
-              <div className="admin-fields-row">
-                <label>
-                  Platform fee (paise)
-                  <input
-                    name="platformFeePaise"
-                    type="number"
-                    min="0"
-                    step="1"
-                    defaultValue={String(feeSetting?.platformFeePaise ?? 0)}
-                    key={`fee-paise-${feeSetting?.id ?? "none"}`}
-                    required
-                  />
-                </label>
-                <label>
-                  GST (basis points)
-                  <input
-                    name="gstBasisPoints"
-                    type="number"
-                    min="0"
-                    step="1"
-                    defaultValue={String(feeSetting?.gstBasisPoints ?? 1800)}
-                    key={`fee-gst-${feeSetting?.id ?? "none"}`}
-                    required
-                  />
-                </label>
-              </div>
-              <p className="admin-hint">
-                Current preview: fee {formatPaise(feeSetting?.platformFeePaise ?? 0)}, GST{" "}
-                {((feeSetting?.gstBasisPoints ?? 1800) / 100).toFixed(2)}%.
-              </p>
-              <div className="admin-form-actions">
-                <button className="primary-button" type="submit" disabled={pending}>
-                  {pending ? "Saving…" : "Save fee settings"}
-                </button>
-              </div>
-            </form>
-          </section>
         )}
 
         {section === "bookings" && (

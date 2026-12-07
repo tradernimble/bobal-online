@@ -34,7 +34,16 @@ describe("CatalogService venue.active filter", () => {
     expect(qb.where).toHaveBeenCalledWith("show.published = :published", { published: true });
     expect(qb.andWhere).toHaveBeenCalledWith("venue.active = :venueActive", { venueActive: true });
     expect(rows).toEqual([
-      { id: "s1", title: "Live", startingPricePaise: null, showtimes: [] },
+      {
+        id: "s1",
+        title: "Live",
+        startingPricePaise: null,
+        showtimes: [],
+        mediaUrls: [],
+        mediaUrl: null,
+        imageUrl: null,
+        coverImageUrl: null,
+      },
     ]);
   });
 
@@ -200,6 +209,10 @@ describe("CatalogService list enrichment", () => {
       title: "Bare",
       startingPricePaise: null,
       showtimes: [],
+      mediaUrls: [],
+      mediaUrl: null,
+      imageUrl: null,
+      coverImageUrl: null,
     });
   });
 
@@ -233,5 +246,31 @@ describe("CatalogService list enrichment", () => {
     const detail = await service.show("s1");
 
     expect(detail.startingPricePaise).toBe("9000");
+  });
+
+  it("exposes the first stored image as the card image URL", async () => {
+    const qb = buildShowsQb([
+      {
+        id: "s1",
+        title: "Live",
+        mediaUrls: ["/uploads/first.jpg", "/uploads/second.jpg"],
+        mediaUrl: "/uploads/stale.jpg",
+      },
+    ]);
+    const service = new CatalogService(
+      {} as any,
+      { createQueryBuilder: jest.fn(() => qb) } as any,
+      { find: jest.fn(async () => []) } as any,
+      { find: jest.fn(async () => []) } as any,
+    );
+
+    const rows = await service.shows();
+
+    expect(rows[0]).toMatchObject({
+      mediaUrls: ["/uploads/first.jpg", "/uploads/second.jpg"],
+      mediaUrl: "/uploads/first.jpg",
+      imageUrl: "/uploads/first.jpg",
+      coverImageUrl: "/uploads/first.jpg",
+    });
   });
 });

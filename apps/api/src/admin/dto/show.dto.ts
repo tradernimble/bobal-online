@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from "class-validator";
+import { IsArray, IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from "class-validator";
 import { ShowCategory } from "../../catalog/entities/show.entity";
 
 export class CreateShowDto {
@@ -17,11 +17,17 @@ export class CreateShowDto {
   @IsString()
   description?: string | null;
 
-  /** Public media URL (field name is mediaUrl, not imageUrl). */
-  @ApiPropertyOptional({ description: "Hero/media image URL; use mediaUrl (not imageUrl)" })
+  /** Public media URL (field name is mediaUrl, not imageUrl). Prefer uploaded mediaUrls. */
+  @ApiPropertyOptional({ description: "Hero/media image URL; use mediaUrl (not imageUrl)", nullable: true })
   @IsOptional()
   @IsString()
   mediaUrl?: string | null;
+
+  @ApiPropertyOptional({ type: [String], description: "Uploaded image paths, first is the card image" })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  mediaUrls?: string[];
 
   @ApiProperty({ format: "uuid" })
   @IsUUID()
@@ -57,6 +63,12 @@ export class UpdateShowDto {
   @IsOptional()
   @IsString()
   mediaUrl?: string | null;
+
+  @ApiPropertyOptional({ type: [String], description: "Subset of already stored image paths, first is the card image" })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  mediaUrls?: string[];
 
   @ApiPropertyOptional({ format: "uuid" })
   @IsOptional()
