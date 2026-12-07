@@ -20,15 +20,9 @@ set_env() {
 }
 
 set_env API_PORT 3111
-feat/ticket-qr
-set_env WEB_ORIGIN "http://dev.bobal.online"
-set_env NEXT_PUBLIC_API_URL "http://dev.bobal.online/api/v1"
-set_env EXPO_PUBLIC_API_URL "http://dev.bobal.online/api/v1"
-
 set_env WEB_ORIGIN "https://dev.bobal.online"
 set_env NEXT_PUBLIC_API_URL "https://dev.bobal.online/api/v1"
 set_env EXPO_PUBLIC_API_URL "https://dev.bobal.online/api/v1"
-main
 
 if ! grep -q '^JWT_SECRET=.' "$APP_PATH/.env" || grep -q '^JWT_SECRET=.*replace-with' "$APP_PATH/.env"; then
   set_env JWT_SECRET "$(openssl rand -hex 32)"
@@ -51,13 +45,9 @@ set -a
 source "$APP_PATH/.env"
 set +a
 export API_PORT=3111
-feat/ticket-qr
-export WEB_ORIGIN="http://dev.bobal.online"
-export NEXT_PUBLIC_API_URL="http://dev.bobal.online/api/v1"
-
 export WEB_ORIGIN="https://dev.bobal.online"
 export NEXT_PUBLIC_API_URL="https://dev.bobal.online/api/v1"
-main
+export EXPO_PUBLIC_API_URL="https://dev.bobal.online/api/v1"
 
 pnpm --filter @bobal/api build
 pnpm --filter @bobal/web build
@@ -97,20 +87,15 @@ wait_http() {
 wait_http "http://127.0.0.1:3111/api/v1/health"
 wait_http "http://127.0.0.1:3110/"
 
- feat/ticket-qr
-=======
 if [ ! -s /etc/letsencrypt/live/dev.bobal.online/fullchain.pem ]; then
   certbot certonly --nginx -d dev.bobal.online \
     --non-interactive --agree-tos --keep-until-expiring
 fi
 
- main
 cat >/etc/nginx/sites-available/bobal-online <<'NGINX'
 server {
     listen 80;
     server_name dev.bobal.online;
-feat/ticket-qr
-=======
     return 301 https://$host$request_uri;
 }
 
@@ -122,7 +107,6 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/dev.bobal.online/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
-main
 
     client_max_body_size 20m;
 
