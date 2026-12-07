@@ -56,7 +56,7 @@ export function IconBox({
 }
 
 const navLinkClass =
-  "inline-flex h-[53px] shrink-0 items-center rounded-bobal px-[30.5px] font-poppins text-[18px] font-medium tracking-[0.9px] text-white transition-colors hover:bg-[rgba(3,168,171,0.3)] max-md:px-4";
+  "inline-flex h-[53px] shrink-0 items-center rounded-bobal pr-[25.7px] pl-[31.7px] font-poppins text-[18px] font-medium tracking-[0.9px] text-white transition-colors hover:bg-[rgba(3,168,171,0.3)] max-md:px-4";
 
 export function SiteHeader({ city, cities, q = "", activeNav = "home", overlay = false }: SiteHeaderProps) {
   return (
@@ -127,7 +127,7 @@ export function SiteHeader({ city, cities, q = "", activeNav = "home", overlay =
       </div>
 
       <nav
-        className="flex h-[85px] items-center justify-center bg-black/30 pl-[30px] max-md:h-auto max-md:justify-start max-md:overflow-x-auto max-md:px-3 max-md:py-4"
+        className="flex h-[85px] items-center justify-center gap-[3.6px] bg-black/30 pl-6 max-md:h-auto max-md:justify-start max-md:overflow-x-auto max-md:px-3 max-md:py-4"
         aria-label="Main"
       >
         <Link
@@ -173,7 +173,7 @@ export function SiteFooter({ city }: { city: string }) {
   return (
     <footer className="block border-0 bg-bobal-teal p-0 font-poppins text-white">
       <div
-        className={`${figmaContainer} grid grid-cols-[375fr_1px_333fr_1px_572fr_1px_317fr] items-start pt-[60px] pb-[67px] max-lg:grid-cols-2 max-lg:gap-10 max-sm:grid-cols-1`}
+        className={`${figmaContainer} grid grid-cols-[375fr_1px_333fr_1px_572fr_1px_317fr] items-start pt-[60px] pb-[61px] max-lg:grid-cols-2 max-lg:gap-10 max-sm:grid-cols-1`}
       >
         <div>
           <Link className="block h-[68px] w-[144px]" href="/" aria-label="Bobal home">

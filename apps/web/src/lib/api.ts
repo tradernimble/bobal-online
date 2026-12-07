@@ -18,7 +18,13 @@ export interface CatalogShow {
   category?: string;
   city?: string;
   description?: string;
-  venue?: { id?: string; name?: string; address?: string; city?: string | { id?: string; name?: string; slug?: string } };
+  venue?: {
+    id?: string;
+    name?: string;
+    address?: string;
+    active?: boolean;
+    city?: string | { id?: string; name?: string; slug?: string };
+  };
   venueName?: string;
   venueId?: string;
   location?: string;
@@ -28,6 +34,8 @@ export interface CatalogShow {
   coverImageUrl?: string;
   mediaUrl?: string;
   startingPrice?: number;
+  /** Min active ticket price across active showtimes (bigint string); null when none. */
+  startingPricePaise?: number | string | null;
   price?: number;
   pricePaise?: number | string;
   platformFeePaise?: number | string;
@@ -38,7 +46,9 @@ export interface CatalogShow {
   showtimes?: Array<{
     id: string;
     startsAt?: string;
+    endsAt?: string | null;
     dateTime?: string;
+    active?: boolean;
     ticketTypes?: Array<{
       id: string;
       name: string;
@@ -47,6 +57,7 @@ export interface CatalogShow {
       pricePaise?: number | string;
       remaining?: number;
       inventory?: number;
+      active?: boolean;
     }>;
     tickets?: Array<{
       id: string;
@@ -54,8 +65,14 @@ export interface CatalogShow {
       pricePaise?: number | string;
       inventory?: number;
       remaining?: number;
+      active?: boolean;
     }>;
   }>;
+}
+
+/** Client-side admin gate: JWT/session user.role must be `admin`. */
+export function isAdminSession(session: AuthSession | null | undefined): boolean {
+  return Boolean(session?.accessToken && session.user?.role === "admin");
 }
 
 const apiBaseUrl =
@@ -136,29 +153,26 @@ export async function apiRequest<T>(
 }
 
 export async function getCatalogShows(query = ""): Promise<CatalogShow[]> {
-  try {
-    const result = await apiRequest<
-      CatalogShow[] | { shows?: CatalogShow[]; items?: CatalogShow[]; data?: CatalogShow[] }
-    >(`catalog/shows${query ? `?${query}` : ""}`);
-    if (Array.isArray(result)) return result;
-    return result.shows ?? result.items ?? result.data ?? [];
-  } catch {
-    return [];
-  }
+  const result = await apiRequest<
+    CatalogShow[] | { shows?: CatalogShow[]; items?: CatalogShow[]; data?: CatalogShow[] }
+  >(`catalog/shows${query ? `?${query}` : ""}`);
+  if (Array.isArray(result)) return result;
+  return result.shows ?? result.items ?? result.data ?? [];
 }
 
 export async function getCatalogCities(): Promise<Array<{ id?: string; name: string; slug: string }>> {
-  try {
-    const result = await apiRequest<
-      Array<{ id?: string; name: string; slug: string }> | { cities?: Array<{ id?: string; name: string; slug: string }>; data?: Array<{ id?: string; name: string; slug: string }> }
-    >("catalog/cities");
-    if (Array.isArray(result)) return result;
-    return result.cities ?? result.data ?? [];
-  } catch {
-    return [{ name: "Bhubaneswar", slug: "bhubaneswar" }];
-  }
+  const result = await apiRequest<
+    | Array<{ id?: string; name: string; slug: string }>
+    | { cities?: Array<{ id?: string; name: string; slug: string }>; data?: Array<{ id?: string; name: string; slug: string }> }
+  >("catalog/cities");
+  if (Array.isArray(result)) return result;
+  return result.cities ?? result.data ?? [];
 }
 
+/**
+ * Returns null for published-not-found (404).
+ * Network / non-404 API failures propagate so callers can distinguish error vs missing.
+ */
 export async function getCatalogShow(id: string): Promise<CatalogShow | null> {
   try {
     const result = await apiRequest<CatalogShow | { show?: CatalogShow }>(
@@ -166,9 +180,15 @@ export async function getCatalogShow(id: string): Promise<CatalogShow | null> {
     );
     const wrapped = result as { show?: CatalogShow };
     return wrapped.show ?? (result as CatalogShow);
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as ApiError).status === 404) return null;
+    throw error;
   }
+}
+
+export function catalogLoadErrorMessage(error: unknown, fallback = "Unable to load catalog.") {
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
 }
 
 export const SESSION_STORAGE_KEY = "bobal.auth.session";
@@ -216,4 +236,120 @@ export function formatPaise(value?: number | string) {
 
 export function showTitle(show: CatalogShow) {
   return show.title ?? show.name ?? "Experience";
+}
+
+export type AdminCity = {
+  id: string;
+  name: string;
+  slug: string;
+  active?: boolean;
+};
+
+export type AdminFeeSetting = {
+  id?: string;
+  platformFeePaise: number;
+  gstBasisPoints: number;
+  active?: boolean;
+};
+
+export type AdminBookingPayment = {
+  id: string;
+  status: string;
+  amountPaise: string | number;
+  providerOrderId?: string | null;
+  providerPaymentId?: string | null;
+} | null;
+
+export type AdminBooking = {
+  id: string;
+  status?: string;
+  confirmationStatus?: string;
+  attendeeName?: string;
+  attendeeMobile?: string;
+  attendeeEmail?: string | null;
+  quantity?: number;
+  ticketTotalPaise?: string | number;
+  platformFeePaise?: string | number;
+  gstPaise?: string | number;
+  totalPaise?: string | number;
+  ticketReference?: string;
+  createdAt?: string;
+  showtime?: {
+    id?: string;
+    startsAt?: string;
+    show?: { id?: string; title?: string; name?: string };
+  };
+  ticketType?: { id?: string; name?: string };
+  user?: { id?: string; name?: string; email?: string };
+  payment: AdminBookingPayment;
+};
+
+export type AdminBookingsResponse = {
+  meta: {
+    dateFilterField: string;
+    from: string | null;
+    to: string | null;
+  };
+  bookings: AdminBooking[];
+};
+
+function authHeaders(token: string): HeadersInit {
+  return { Authorization: `Bearer ${token}` };
+}
+
+export async function getAdminCities(token: string): Promise<AdminCity[]> {
+  const result = await apiRequest<AdminCity[] | { cities?: AdminCity[]; data?: AdminCity[] }>(
+    "admin/cities",
+    { headers: authHeaders(token) },
+  );
+  if (Array.isArray(result)) return result;
+  return result.cities ?? result.data ?? [];
+}
+
+export async function getAdminFeeSetting(token: string): Promise<AdminFeeSetting | null> {
+  return apiRequest<AdminFeeSetting | null>("admin/fee-settings", {
+    headers: authHeaders(token),
+  });
+}
+
+export async function upsertAdminFeeSetting(
+  token: string,
+  body: Partial<AdminFeeSetting>,
+): Promise<AdminFeeSetting> {
+  return apiRequest<AdminFeeSetting>("admin/fee-settings", {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getAdminBookings(
+  token: string,
+  opts: { showId?: string; from?: string; to?: string } = {},
+): Promise<AdminBookingsResponse> {
+  const params = new URLSearchParams();
+  if (opts.from) params.set("from", opts.from);
+  if (opts.to) params.set("to", opts.to);
+  const query = params.toString();
+  const path = opts.showId
+    ? `admin/shows/${encodeURIComponent(opts.showId)}/bookings${query ? `?${query}` : ""}`
+    : `admin/bookings${query ? `?${query}` : ""}`;
+  const result = await apiRequest<AdminBookingsResponse | AdminBooking[]>(path, {
+    headers: authHeaders(token),
+  });
+  // Contract is `{ meta, bookings }`; guard against a bare array from older servers.
+  if (Array.isArray(result)) {
+    return {
+      meta: { dateFilterField: "createdAt", from: opts.from ?? null, to: opts.to ?? null },
+      bookings: result,
+    };
+  }
+  return {
+    meta: result.meta ?? {
+      dateFilterField: "createdAt",
+      from: opts.from ?? null,
+      to: opts.to ?? null,
+    },
+    bookings: Array.isArray(result.bookings) ? result.bookings : [],
+  };
 }
