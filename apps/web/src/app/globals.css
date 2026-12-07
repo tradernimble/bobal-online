@@ -430,6 +430,10 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ticket-reference span, .ticket-reference strong { display: block; }
 .ticket-reference span { color: #79837c; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
 .ticket-reference strong { margin-top: 6px; color: var(--teal); font: 800 20px "Manrope", sans-serif; letter-spacing: 1px; }
+.ticket-qr { margin: 8px auto 20px; display: grid; justify-items: center; gap: 10px; }
+.ticket-qr-code { width: min(100%, 280px); padding: 8px; border: 1px solid #eee8dd; border-radius: 12px; background: #fff; }
+.ticket-qr-code svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
+.ticket-qr figcaption { margin: 0; max-width: 280px; color: #79837c; font-size: 11px; line-height: 1.5; }
 .booking-id { color: #8a938c; font-size: 10px; }
 .confirmation-details { margin: 24px 0; padding: 16px; border-radius: 9px; background: #fbf7ef; text-align: left; }
 .confirmation-details div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; font-size: 11px; }
