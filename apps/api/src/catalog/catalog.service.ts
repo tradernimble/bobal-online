@@ -31,6 +31,20 @@ export class CatalogService {
     return this.enrichListShows(shows);
   }
 
+  /** First uploaded image is the card image. `imageUrl` / `coverImageUrl` alias `mediaUrl` for existing clients. */
+  private withPublicImages<T extends { mediaUrl?: string | null; mediaUrls?: string[] | null }>(show: T) {
+    const listed = (show.mediaUrls ?? []).filter((url): url is string => Boolean(url));
+    const mediaUrls = listed.length > 0 ? listed : show.mediaUrl ? [show.mediaUrl] : [];
+    const mediaUrl = mediaUrls[0] ?? null;
+    return {
+      ...show,
+      mediaUrls,
+      mediaUrl,
+      imageUrl: mediaUrl,
+      coverImageUrl: mediaUrl,
+    };
+  }
+
   async show(id: string) {
     const show = await this.showsRepo
       .createQueryBuilder("show")
@@ -49,11 +63,11 @@ export class CatalogService {
       ...showtime,
       ticketTypes: await this.ticketTypesRepo.find({ where: { showtimeId: showtime.id, active: true } }),
     })));
-    return {
+    return this.withPublicImages({
       ...show,
       startingPricePaise: this.minActiveTicketPricePaise(result.flatMap((s) => s.ticketTypes)),
       showtimes: result,
-    };
+    });
   }
 
   /** Batch-load active showtimes + min ticket price for list (no N+1). */
@@ -92,12 +106,12 @@ export class CatalogService {
       const showTickets = showShowtimes.flatMap(
         (showtime) => ticketsByShowtime.get(showtime.id) ?? [],
       );
-      return {
+      return this.withPublicImages({
         ...show,
         startingPricePaise: this.minActiveTicketPricePaise(showTickets),
         // Active-only, ordered by startsAt — enough for Home date display without detail fetches.
         showtimes: showShowtimes,
-      };
+      });
     });
   }
 

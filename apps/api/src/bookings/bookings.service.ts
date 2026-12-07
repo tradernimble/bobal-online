@@ -4,7 +4,6 @@ import { DataSource, Repository } from "typeorm";
 import { Booking, BookingStatus } from "./entities/booking.entity";
 import { TicketType } from "../catalog/entities/ticket-type.entity";
 import { Showtime } from "../catalog/entities/showtime.entity";
-import { FeeSetting } from "../catalog/entities/fee-setting.entity";
 import { CreateBookingDto } from "./dto/create-booking.dto";
 
 @Injectable()
@@ -25,10 +24,10 @@ export class BookingsService implements OnModuleInit {
       if (ticket.remaining < dto.quantity) throw new BadRequestException("Insufficient inventory");
       ticket.remaining -= dto.quantity;
       await manager.save(ticket);
-      const fee = await manager.getRepository(FeeSetting).findOne({ where: { active: true } });
       const ticketTotal = Number(ticket.pricePaise) * dto.quantity;
-      const platformFee = fee?.platformFeePaise ?? 0;
-      const gst = Math.round((platformFee * (fee?.gstBasisPoints ?? 1800)) / 10000);
+      // Customer pays the ticket price only. fee_settings stays in the database for old rows.
+      const platformFee = 0;
+      const gst = 0;
       const total = ticketTotal + platformFee + gst;
       const booking = manager.getRepository(Booking).create({
         ...dto, userId: userId ?? null, ticketTotalPaise: String(ticketTotal),

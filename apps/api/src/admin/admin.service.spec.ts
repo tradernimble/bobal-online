@@ -143,6 +143,26 @@ describe("AdminService publish gate", () => {
     });
     await expect(service.updateShow("missing", { title: "x" })).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it("keeps only stored image paths and uses the first as the card image", async () => {
+    const service = buildService({
+      shows: {
+        findOne: jest.fn(async () => ({
+          id: "s1",
+          published: false,
+          title: "A",
+          mediaUrl: "/uploads/a.jpg",
+          mediaUrls: ["/uploads/a.jpg", "/uploads/b.jpg"],
+        })),
+        save: jest.fn(async (value) => value),
+      },
+    });
+    const result = await service.updateShow("s1", {
+      mediaUrls: ["/uploads/b.jpg", "https://example.com/remote.jpg"],
+    });
+    expect(result.mediaUrls).toEqual(["/uploads/b.jpg"]);
+    expect(result.mediaUrl).toBe("/uploads/b.jpg");
+  });
 });
 
 describe("AdminService soft-deactivate via active", () => {

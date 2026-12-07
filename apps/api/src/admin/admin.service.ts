@@ -1,6 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
+import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { Repository } from "typeorm";
+import { uploadsDir, uploadsPublicPrefix } from "../uploads-path";
 import { City } from "../catalog/entities/city.entity";
 import { FeeSetting } from "../catalog/entities/fee-setting.entity";
 import { Show } from "../catalog/entities/show.entity";
@@ -39,6 +43,18 @@ export type AdminBookingListItem = Booking & {
   /** Lifecycle / confirmation status — same value as `status`. */
   confirmationStatus: BookingStatus;
   payment: AdminBookingPaymentSummary | null;
+};
+
+const imageExtensions: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
+
+export type UploadedShowImage = {
+  mimetype: string;
+  buffer: Buffer;
 };
 
 @Injectable()
@@ -103,12 +119,14 @@ export class AdminService {
   }
 
   async createShow(body: CreateShowDto) {
+    const mediaUrls = this.initialMedia(body.mediaUrls, body.mediaUrl);
     const show = await this.shows.save(
       this.shows.create({
         title: body.title.trim(),
         category: body.category,
         description: body.description ?? null,
-        mediaUrl: body.mediaUrl ?? null,
+        mediaUrls,
+        mediaUrl: mediaUrls[0] ?? null,
         venueId: body.venueId,
         published: body.published ?? false,
       }),
@@ -132,16 +150,69 @@ export class AdminService {
     if (nextPublished === true && body.published === true) {
       await this.assertShowPublishable(id);
     }
+    const media = this.mediaPatch(current, body);
     return this.shows.save({
       ...current,
       ...(body.title !== undefined ? { title: body.title.trim() } : {}),
       ...(body.category !== undefined ? { category: body.category } : {}),
       ...(body.description !== undefined ? { description: body.description } : {}),
-      ...(body.mediaUrl !== undefined ? { mediaUrl: body.mediaUrl } : {}),
+      ...media,
       ...(body.venueId !== undefined ? { venueId: body.venueId } : {}),
       ...(body.published !== undefined ? { published: body.published } : {}),
       id,
     });
+  }
+
+  /** Append uploaded files. The first stored path stays the card image (`mediaUrl`). */
+  async addShowImages(id: string, files: UploadedShowImage[]) {
+    const images = files.filter((file) => imageExtensions[file.mimetype] && file.buffer?.length);
+    if (!images.length) {
+      throw new BadRequestException("Upload at least one JPEG, PNG, WEBP, or GIF image.");
+    }
+    const current = await this.shows.findOne({ where: { id } });
+    if (!current) throw new NotFoundException("Show not found");
+    await mkdir(uploadsDir, { recursive: true });
+    const added: string[] = [];
+    for (const file of images) {
+      const filename = `${randomUUID()}${imageExtensions[file.mimetype]}`;
+      await writeFile(join(uploadsDir, filename), file.buffer);
+      added.push(`${uploadsPublicPrefix}/${filename}`);
+    }
+    const mediaUrls = [...(current.mediaUrls ?? []), ...added];
+    return this.shows.save({
+      ...current,
+      mediaUrls,
+      mediaUrl: mediaUrls[0] ?? null,
+      id,
+    });
+  }
+
+  private initialMedia(urls?: string[] | null, single?: string | null): string[] {
+    const list = (urls ?? []).map((url) => url.trim()).filter(Boolean);
+    if (list.length > 0) return list;
+    const one = single?.trim();
+    return one ? [one] : [];
+  }
+
+  /** Keep only paths already stored on the show so a remote URL cannot replace an upload. */
+  private retainKnownMedia(current: Show, urls: string[]): string[] {
+    const allowed = new Set<string>();
+    for (const url of current.mediaUrls ?? []) {
+      if (url) allowed.add(url);
+    }
+    if (current.mediaUrl) allowed.add(current.mediaUrl);
+    return urls.map((url) => url.trim()).filter((url) => allowed.has(url));
+  }
+
+  private mediaPatch(
+    current: Show,
+    body: { mediaUrl?: string | null; mediaUrls?: string[] },
+  ): { mediaUrl: string | null; mediaUrls: string[] } | Record<string, never> {
+    if (body.mediaUrls === undefined && body.mediaUrl === undefined) return {};
+    const mediaUrls = body.mediaUrls !== undefined
+      ? this.retainKnownMedia(current, body.mediaUrls)
+      : this.initialMedia(undefined, body.mediaUrl);
+    return { mediaUrls, mediaUrl: mediaUrls[0] ?? null };
   }
 
   createShowtime(body: CreateShowtimeDto) {

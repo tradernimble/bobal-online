@@ -33,6 +33,8 @@ export interface CatalogShow {
   imageUrl?: string;
   coverImageUrl?: string;
   mediaUrl?: string;
+  /** Uploaded image paths. The first entry is the card image (`mediaUrl`). */
+  mediaUrls?: string[];
   startingPrice?: number;
   /** Min active ticket price across active showtimes (bigint string); null when none. */
   startingPricePaise?: number | string | null;

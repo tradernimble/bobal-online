@@ -387,7 +387,7 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .form-section, .checkout-summary { padding: 24px; border: 1px solid #e9e3d8; border-radius: 12px; background: white; }
 .form-section h2, .checkout-summary h2, .admin-form h2, .admin-list h2 { margin: 0 0 20px; font: 700 20px/1.3 "Manrope", sans-serif; letter-spacing: -.5px; }
 .form-section > label, .stacked-form label, .admin-form label { display: grid; gap: 7px; margin-top: 16px; color: #40534b; font-size: 12px; font-weight: 700; }
-.form-section input, .form-section select, .stacked-form input, .admin-form input, .admin-form select, .admin-form textarea {
+.form-section input, .form-section select, .stacked-form input, .admin-form input:not([type="checkbox"]), .admin-form select, .admin-form textarea {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -397,7 +397,23 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
   color: var(--teal);
   font: 400 14px "DM Sans", sans-serif;
 }
-.form-section input:focus, .form-section select:focus, .stacked-form input:focus, .admin-form input:focus, .admin-form select:focus, .admin-form textarea:focus { outline: 2px solid rgba(251,98,15,.35); border-color: var(--orange); }
+.form-section input:focus, .form-section select:focus, .stacked-form input:focus, .admin-form input:not([type="checkbox"]):focus, .admin-form select:focus, .admin-form textarea:focus { outline: 2px solid rgba(251,98,15,.35); border-color: var(--orange); }
+.admin-form label.checkbox-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+}
+.admin-form label.checkbox-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: var(--teal);
+}
 .inline-notice { padding: 12px; border-radius: 7px; background: #fbf7ef; color: #65756a; font-size: 12px; line-height: 1.5; }
 .checkout-summary { position: sticky; top: 20px; }
 .checkout-summary h2 { margin: 0 0 5px; font-size: 18px; }

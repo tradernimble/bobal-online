@@ -8,7 +8,8 @@ export function TicketSummary(details: TicketDetails) {
       {hasDetails && (
         <dl className="confirmation-details">
           {details.show && <div><dt>Experience</dt><dd>{details.show}</dd></div>}
-          {details.ticket && <div><dt>Tickets</dt><dd>{details.ticket}{details.quantity ? ` × ${details.quantity}` : ""}</dd></div>}
+          {details.ticket && <div><dt>Ticket type</dt><dd>{details.ticket}</dd></div>}
+          {details.quantity && <div><dt>Quantity</dt><dd>{details.quantity}</dd></div>}
           {details.venue && <div><dt>Venue</dt><dd>{details.venue}</dd></div>}
           {formattedShowtime && <div><dt>Date &amp; time</dt><dd>{formattedShowtime}</dd></div>}
         </dl>
