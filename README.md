@@ -49,6 +49,7 @@ Configure only the services you use locally:
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | API | Meta WhatsApp Cloud API credentials |
 | `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LOCALE` | API | Approved booking-confirmation template and locale |
 | `EXPO_PUBLIC_API_URL` | Mobile | API base URL reachable from the device/emulator |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_MOBILE`, `SEED_ADMIN_NAME` | API seed | Idempotent ADMIN user for `/admin/*` (local-dev defaults in `.env.example`) |
 
 Never commit local `.env` files or production credentials. Leave external
 credentials blank when those integrations are not enabled. If you opt into the
@@ -56,7 +57,10 @@ local Docker Postgres instead of the shared host, start it with `pnpm db:up`
 and stop it with `pnpm db:down`. The health route does not require a live
 database connection.
 
-Populate the demo Odisha catalog with `pnpm db:seed` after migrations.
+Populate the demo Odisha catalog with `pnpm db:seed` after migrations. The
+same seed upserts an ADMIN user from `SEED_ADMIN_*` (see `.env.example`). Log
+in via `POST /api/v1/auth/login` with that email/password to call `/admin/*`.
+Do not use public register for admin — register always creates `customer`.
 
 For a physical mobile device or Android emulator, set `EXPO_PUBLIC_API_URL` to
 an API host the device can reach before starting Expo.

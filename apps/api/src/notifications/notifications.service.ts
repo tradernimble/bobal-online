@@ -5,6 +5,7 @@ import { Repository } from "typeorm";
 import * as nodemailer from "nodemailer";
 import { Booking, BookingStatus } from "../bookings/entities/booking.entity";
 import { NotificationChannel, NotificationLog, NotificationStatus } from "./entities/notification-log.entity";
+import { buildBookingConfirmationEmail } from "./templates/booking-confirmation.email";
 
 @Injectable()
 export class NotificationsService {
@@ -50,11 +51,21 @@ export class NotificationsService {
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || process.env.SMTP_PASSWORD } : undefined,
       });
       const show = booking.showtime.show;
+      const email = buildBookingConfirmationEmail({
+        showTitle: show.title,
+        venueName: show.venue.name,
+        startsAt: booking.showtime.startsAt,
+        ticketReference: booking.ticketReference || "",
+        quantity: booking.quantity,
+        totalPaise: booking.totalPaise,
+        attendeeName: booking.attendeeName,
+      });
       const info = await transporter.sendMail({
         from,
         to: booking.attendeeEmail,
-        subject: `Bobal ticket confirmation — ${booking.ticketReference}`,
-        text: `Show: ${show.title}\nVenue: ${show.venue.name}\nDate/time: ${booking.showtime.startsAt}\nTicket: ${booking.ticketReference}\nQuantity: ${booking.quantity}\nAmount paid: ${booking.totalPaise} paise`,
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
       });
       log.status = NotificationStatus.SENT;
       log.fromAddress = from;
