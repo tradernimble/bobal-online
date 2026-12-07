@@ -456,6 +456,7 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .admin-show p { margin: 5px 0 9px; color: #78827d; font-size: 11px; }
 .status-pill { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #f2ede1; color: #827356; font-size: 9px; font-weight: 700; text-transform: uppercase; }
 .status-pill.is-published { background: #e6f1e8; color: #358153; }
+.status-pill.is-inactive { background: #f3e8e6; color: #9a5b4a; }
 .admin-show-actions { display: flex; gap: 10px; align-items: flex-start; }
 .empty-admin { color: #78827d; font-size: 12px; line-height: 1.6; }
 .admin-auth-notice { max-width: 480px; margin: 100px auto; padding: 34px; }
@@ -475,6 +476,13 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .admin-panel { margin-top: 0; }
 .admin-slot-header { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 8px; }
 .admin-slot-header h3 { margin: 0; color: var(--teal); font: 700 15px "Manrope", sans-serif; }
+.admin-slot.is-inactive {
+  opacity: 0.72;
+  border-style: dashed;
+}
+.admin-ticket.is-inactive {
+  opacity: 0.72;
+}
 .admin-slot {
   margin: 12px 0 0;
   padding: 12px 14px 16px;

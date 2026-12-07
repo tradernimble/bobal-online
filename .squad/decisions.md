@@ -7,6 +7,296 @@
 - **API implementation conventions:** Monetary values use integer paise; refresh tokens use server-side hashed rotation with short-lived JWT access tokens; Razorpay signatures/webhooks gate confirmation; notification failures are logged without rolling back confirmed bookings.
 - **Mobile API integration:** Expo uses the shared `/api/v1` contract, SecureStore token storage, one refresh retry, Razorpay-hosted payment UI, and the shared confirmed-ticket records.
 
+### 2026-12-06 — Basher: P3 catalog list payload enrichment
+
+- **From:** Basher (Platform Dev)
+- **Status:** accepted
+- **Date:** 2026-12-06
+- **Task:** P3 public `GET /catalog/shows` list enrichment (starting price + showtimes)
+
+#### Decisions
+
+##### List + detail shared fields
+
+Public catalog show objects now carry:
+
+| Field | Meaning |
+|-------|---------|
+| `startingPricePaise` | Min **active** ticket `pricePaise` across **active** showtimes for that show; `null` when none (bigint string, same convention as ticket `pricePaise`) |
+| `showtimes` | **Active-only**, ordered by `startsAt` ASC |
+
+`GET /catalog/shows` (list) returns showtimes **without** nested `ticketTypes` (price is on `startingPricePaise`; tickets still on detail).
+
+`GET /catalog/shows/:id` (detail) keeps nested `ticketTypes` per showtime and now also exposes `startingPricePaise` so list/detail share one top-level shape for price + window.
+
+##### Filters unchanged (no P0–P2 regression)
+
+List and detail still require:
+
+1. `show.published = true`
+2. `venue.active = true`
+
+##### Performance
+
+List enrichment batch-loads showtimes (`In(showIds)`) then tickets (`In(showtimeIds)`) — two queries total, not N+1 per show.
+
+#### Notes for Linus (Home)
+
+- Prefer `formatPaise(show.startingPricePaise)` for “from” price; treat `null` as no price / fallback copy.
+- Home date: `show.showtimes?.[0]?.startsAt` (and `endsAt` when present) — already matches current Home helper shape.
+- Do **not** expect nested `ticketTypes` on list rows; fetch detail when booking inventory is needed.
+- Legacy client fields (`startingPrice` / rupee `price`) are **not** added by the API; migrate Home off those when wiring P3 UI.
+
+#### Why
+
+OpenSpec catalog-discovery wants starting price + showtime window on discovery surfaces; list consumers (Home) need that without N+1 detail fetches.
+
+### 2026-12-06 — Linus: P3 Home live catalog + catalog client errors
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted
+- **Date:** 2026-12-06
+- **Task:** P3 customer catalog wiring (Home hybrid → live; surface API errors)
+
+#### Decisions
+
+##### Catalog client no longer swallows failures
+
+`getCatalogShows` / `getCatalogCities` now **throw** on API/network failure (empty successful responses stay `[]`).
+
+`getCatalogShow` returns `null` only for **404**; other failures throw.
+
+Helper: `catalogLoadErrorMessage(error)` for page copy.
+
+##### Home uses live list enrichment
+
+Upcoming center = `shows[0]`; side cards = `shows[1..2]` (static Annapunna/Ramleela only to fill empty side slots when featured exists); Elsewhere = `shows[3..6]` live-only (no static filler grid).
+
+Price: `formatPaise(startingPricePaise)`; date/window: `showtimes[0].startsAt`.
+
+Empty city / empty search → empty UI (no error). Load failure → visible alert distinct from empty.
+
+##### Pages updated for error vs empty
+
+Home, category listing, show detail, checkout distinguish catalog errors from empty/not-found. Admin untouched.
+
+#### Why
+
+Aligns with OpenSpec empty-city (empty list without error) while making network/API failures visible, and consumes Basher’s P3 `startingPricePaise` + active `showtimes` on discovery surfaces.
+
+### 2026-12-06 — Danny: P3 UI review — Linus Home + catalog client errors (APPROVE)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-06
+- **Author under review:** Linus
+- **Artifact:** P3 Home live catalog + catalog client errors (`apps/web/src/lib/api.ts`, `apps/web/src/app/page.tsx`, category/show/checkout callers)
+- **On REJECT would revise:** Rusty (not applicable — APPROVE)
+
+#### Verdict
+
+**APPROVE**
+
+#### Checklist (verified independently)
+
+| # | Requirement | Result |
+|---|-------------|--------|
+| 1 | Home Upcoming/Elsewhere prefer live catalog in existing layout; `startingPricePaise` + `showtimes[0]` | Pass — featured/sides/elsewhere from list; price via `formatPaise(startingPricePaise)`; date via `showtimes[0].startsAt`; layout retained (side Annapunna/Ramleela fillers only when featured exists; Elsewhere live-only) |
+| 2 | Catalog client must not swallow failures into `[]`; distinguish API error vs empty | Pass — removed try/catch swallow on `getCatalogShows` / `getCatalogCities`; `getCatalogShow` null only on 404; pages surface `catalogError` / `role="alert"` vs empty copy |
+| 3 | No admin regression; no unrelated scope | Pass — admin uses `apiRequest("admin/shows")`, not catalog helpers; P3 callers are Home/category/show/checkout only |
+| 4 | OpenSpec empty city → empty without error; network/API failure visible | Pass — empty/`[]` → empty UI; throw → visible alert; matches catalog-discovery “Empty city results” |
+
+#### Verification
+
+- Read: `api.ts`, `page.tsx`, `category/[category]/page.tsx`, `shows/[showId]/page.tsx`, `checkout/[showId]/page.tsx`, inbox `linus-p3-home-catalog-errors.md`
+- Admin cross-check: `admin-catalog.tsx` does not call `getCatalogShows` / `getCatalogCities`
+- `npx tsc --noEmit -p apps/web/tsconfig.json`: **exit 0**
+
+#### Decision on Linus inbox
+
+**Accept** — merge Linus’s P3 note into `decisions.md` (Scribe).
+
+#### Advisories (non-blocking)
+
+- Home `Promise.all(shows, cities)` treats a cities-only failure as full catalog error (shows discarded). Show detail already uses `Promise.allSettled`; optional later hardening.
+- Show detail Elsewhere still pads with static Figma cards when related list is empty (not on error). Home Elsewhere correctly stays live-only.
+
+### 2026-12-06 — Basher: P2 admin write DTOs + soft-deactivate + discovery venue.active
+
+- **From:** Basher (Platform Dev)
+- **Status:** accepted
+- **Date:** 2026-12-06
+- **Task:** P2 API / discovery backend (admin DTOs, soft-deactivate, catalog venue.active)
+
+#### Decisions
+
+##### Admin write DTOs (class-validator)
+
+`POST`/`PATCH` admin catalog bodies use dedicated DTOs (not `Partial<Entity>`). Global `ValidationPipe` (`whitelist` + `transform`) enforces:
+
+| Resource | Required on create | Notable fields |
+|----------|--------------------|----------------|
+| Venue | `name`, `cityId` (uuid) | `address?`, `active?` |
+| Show | `title`, `category` (enum), `venueId` (uuid) | `description?`, **`mediaUrl?`** (not `imageUrl`), `published?` |
+| Showtime | `showId` (uuid), `startsAt` (ISO) | **`endsAt?`** optional ISO, `active?` |
+| Ticket type | `showtimeId`, `name`, `pricePaise` (int ≥0), `inventory` (int ≥0) | `active?`; `pricePaise` stored as bigint string |
+| City | `name`, `slug` | upsert-by-slug on create unchanged; `active?` |
+| Fee settings | — | `platformFeePaise?` / `gstBasisPoints?` int ≥0; single active row |
+
+Publish completeness gate unchanged: `published: true` still requires ≥1 active showtime + ≥1 active ticket with `inventory > 0`.
+
+##### Soft-deactivate contract (no hard DELETE)
+
+Prefer soft-deactivate. There are **no** admin `DELETE` routes for venue / showtime / ticket-type.
+
+| Action | Method | Body |
+|--------|--------|------|
+| Deactivate | `PATCH /admin/venues/:id` | `{ "active": false }` |
+| Reactivate | `PATCH /admin/venues/:id` | `{ "active": true }` |
+| Deactivate showtime | `PATCH /admin/showtimes/:id` | `{ "active": false }` |
+| Deactivate ticket type | `PATCH /admin/ticket-types/:id` | `{ "active": false }` |
+
+PATCH merges onto the existing row (partial update safe). Inactive showtimes/ticket types already fail the publish gate and public catalog ticket filters.
+
+##### Discovery: `venue.active`
+
+`CatalogService.shows` and `CatalogService.show` (public detail) require:
+
+1. `show.published = true`
+2. **`venue.active = true`**
+
+Shows at inactive venues are omitted from list; detail returns **404** (`Published show not found`) — same as unpublished.
+
+#### Notes for Linus (admin UI)
+
+- Wire create/update forms to DTO field names: **`mediaUrl`** (not `imageUrl`); showtime **`endsAt`** may be omitted/null.
+- “Remove” venue / showtime / ticket type in edit UI → `PATCH … { active: false }`, not DELETE.
+- Admin `GET /admin/shows` still returns inactive children (ops can reactivate); public catalog does not.
+- Category enum values: `theatres` \| `movies` \| `eco-retreats` \| `resorts` \| `water`.
+- Ticket `pricePaise` / fee amounts: integer paise; GST: basis points (1800 = 18%).
+
+#### Notes for Rusty
+
+- Public catalog clients treating detail 404 for inactive venue is intentional (same as unpublished).
+- No booking/payment contract change in this slice.
+
+#### Why
+
+Closes P2 API slice: validated admin writes, soft-deactivate as remove contract, and inactive venues hidden from customer discovery without regressing P0/P1 publish gate, cities, fees, or bookings+payment.
+
+### 2026-12-06 — Danny: P2 API review — Basher admin DTOs + soft-deactivate + discovery (APPROVE)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-06
+- **Author under review:** Basher
+- **Artifact:** P2 API / discovery backend (`admin/dto`, AdminService write paths, CatalogService `venue.active`)
+
+#### Verdict
+
+**APPROVE**
+
+#### Checklist (verified independently)
+
+| # | Requirement | Result |
+|---|-------------|--------|
+| 1 | Admin write DTOs + validation (not bare Partial entity) | Pass — `apps/api/src/admin/dto/*`; controller typed to Create/Update DTOs; global ValidationPipe whitelist+transform |
+| 2 | Soft-deactivate via `active` on venue/showtime/ticket-type | Pass — PATCH merge paths; no admin `@Delete` routes |
+| 3 | Wire `venue.active` into public catalog list + detail | Pass — `CatalogService.shows` / `show` both require `venue.active = true`; detail 404 |
+| 4 | No P0/P1 regression | Pass — publish gate, cities upsert, fees, bookings payment+confirmation still present + tested |
+| 5 | Align OpenSpec admin-catalog / catalog-discovery; integer paise | Pass — code satisfies existing SHALLs; `pricePaise` / fee fields integer paise |
+
+#### Verification run
+
+- `pnpm` API tests: **35/35 passed**
+- `tsc --noEmit`: **exit 0**
+- Inbox present: `.squad/decisions/inbox/basher-p2-admin-dto-discovery.md`
+
+#### Decision on Basher inbox
+
+**Accept** — merge Basher’s P2 contract note into `decisions.md` (Scribe).
+
+#### Advisories (non-blocking)
+
+- Main OpenSpec specs do not yet *document* soft-deactivate or `venue.active` discovery filter; optional sync later.
+- `updateTicketType` missing-row uses `BadRequestException` vs `NotFoundException` elsewhere.
+- Admin UI still maps form `imageUrl` → API `mediaUrl` (Linus P2 polish, out of this slice).
+
+### 2026-12-06 — Linus: P2 admin soft-deactivate UX + mediaUrl/endsAt/role gate
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted
+- **Date:** 2026-12-06
+- **Task:** P2 admin UI — soft-deactivate, DTO field polish, client admin role check
+- **Depends on:** Basher P2 API (Danny-APPROVED) — `PATCH … { active }`, `mediaUrl`, optional `endsAt`
+
+#### Decisions
+
+##### Soft-deactivate in edit UI
+
+- Persisted venue / showtime / ticket-type “remove” actions call `PATCH … { active: false }` (no DELETE).
+- Inactive showtimes and ticket types remain visible in the edit form with **Reactivate** (`PATCH … { active: true }`).
+- Venue deactivate/reactivate control on edit show; list cards show venue active vs inactive.
+- Unsaved draft rows still drop from local state only (no API call).
+
+##### Form ↔ API field mapping
+
+- Image URL input `name="mediaUrl"`; read/write `mediaUrl` (legacy `imageUrl` only as fallback read).
+- Showtime drafts capture optional `endsAt` (datetime-local → ISO, or `null` when cleared).
+- Save payloads include `active` for showtimes/ticket types so save does not silently re-activate deactivated children.
+
+##### Client admin role gate
+
+- Admin catalog treats a session as admin only when `session.user.role === "admin"` (`isAdminSession` in `apps/web/src/lib/api.ts`).
+- Non-admin signed-in users see a clear error (role shown when present) and cannot load admin tabs.
+
+##### Unchanged (P1)
+
+- Shows / Cities / Fees / Bookings tabs retained.
+- Publish pre-check still client-side before `published: true`; no public-catalog fallback for admin loads.
+
+#### Why
+
+Align admin UX with Danny-approved soft-deactivate contract and DTO names without regressing P1 ops tabs.
+
+### 2026-12-06 — Danny: P2 UI review — Linus admin soft-deactivate UX (APPROVE)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-06
+- **Author under review:** Linus
+- **Artifact:** P2 admin UI (`admin-catalog.tsx`, `api.ts` role gate / DTO types, inactive CSS)
+- **On REJECT would revise:** Rusty (not applicable — APPROVE)
+
+#### Verdict
+
+**APPROVE**
+
+#### Checklist (verified independently)
+
+| # | Requirement | Result |
+|---|-------------|--------|
+| 1 | Soft-deactivate UX for venue/showtime/ticket via PATCH `active` | Pass — `setResourceActive` + venue toggle / showtime+ticket deactivate+reactivate |
+| 2 | Remove persisted showtime/ticket → deactivate (not silent local-only drop) | Pass — `id` present → PATCH `active: false`, row stays visible; drafts only drop locally |
+| 3 | `mediaUrl` mapping, `endsAt` on showtimes, client admin role check | Pass — form `name="mediaUrl"`; optional `endsAt`→ISO/`null`; `isAdminSession` (`role === "admin"`) gates load + UI |
+| 4 | No P1 regression; no P3 scope creep | Pass — Shows/Cities/Fees/Bookings + publish pre-check retained; no P3 surface |
+
+#### Verification
+
+- Read: `apps/web/src/components/admin-catalog.tsx`, `apps/web/src/lib/api.ts`, inbox `linus-p2-admin-soft-deactivate-ux.md`
+- Cross-check: admin GET shows returns inactive children (no `active` filter); `UserRole.ADMIN = "admin"` matches client gate
+- `pnpm --filter web typecheck`: **exit 0**
+
+#### Decision on Linus inbox
+
+**Accept** — merge Linus’s P2 UI note into `decisions.md` (Scribe).
+
+#### Advisories (non-blocking)
+
+- Soft-deactivating the last active showtime succeeds immediately, but **Save** then errors until another active slot exists — acceptable; consider a clearer banner later.
+- Client role gate is UX-only; API `RolesGuard` remains the real authorization boundary.
+- After deactivate, `editing` is not re-hydrated from `loadShows` (local draft is patched); re-open Edit to refresh from server.
+
 ### 2026-12-05 — Rusty: P1 admin bookings include payment + confirmation status
 
 - **From:** Rusty (Full-Stack Dev)

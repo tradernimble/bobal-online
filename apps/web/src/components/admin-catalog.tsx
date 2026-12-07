@@ -10,6 +10,7 @@ import {
   getAdminBookings,
   getAdminCities,
   getAdminFeeSetting,
+  isAdminSession,
   readSession,
   showTitle,
   upsertAdminFeeSetting,
@@ -42,12 +43,15 @@ type TicketDraft = {
   name: string;
   priceRupees: string;
   inventory: string;
+  active: boolean;
 };
 
 type ShowtimeDraft = {
   key: string;
   id?: string;
   startsAt: string;
+  endsAt: string;
+  active: boolean;
   tickets: TicketDraft[];
 };
 
@@ -83,6 +87,7 @@ function emptyTicket(): TicketDraft {
     name: "General",
     priceRupees: "100",
     inventory: "50",
+    active: true,
   };
 }
 
@@ -90,6 +95,8 @@ function emptyShowtime(): ShowtimeDraft {
   return {
     key: draftKey("slot"),
     startsAt: "",
+    endsAt: "",
+    active: true,
     tickets: [emptyTicket()],
   };
 }
@@ -103,6 +110,8 @@ function showtimesFromShow(show: CatalogShow | null): ShowtimeDraft[] {
       key: slot.id || draftKey("slot"),
       id: slot.id,
       startsAt: localDateTime(slot.startsAt ?? slot.dateTime),
+      endsAt: localDateTime(slot.endsAt ?? undefined),
+      active: slot.active !== false,
       tickets: tickets.length
         ? tickets.map((ticket) => {
             const rawPrice =
@@ -118,6 +127,7 @@ function showtimesFromShow(show: CatalogShow | null): ShowtimeDraft[] {
               name: ticket.name || "General",
               priceRupees: String(Number.isFinite(pricePaise) ? pricePaise / 100 : 100),
               inventory: String(ticket.inventory ?? ticket.remaining ?? 50),
+              active: ticket.active !== false,
             };
           })
         : [emptyTicket()],
@@ -126,18 +136,19 @@ function showtimesFromShow(show: CatalogShow | null): ShowtimeDraft[] {
 }
 
 function publishReadinessError(slots: ShowtimeDraft[]): string | null {
-  const withTime = slots.filter((slot) => slot.startsAt.trim());
+  const withTime = slots.filter((slot) => slot.active && slot.startsAt.trim());
   if (!withTime.length) {
-    return "Cannot publish: add at least one showtime with a start time.";
+    return "Cannot publish: add at least one active showtime with a start time.";
   }
   const hasSellableTicket = withTime.some((slot) =>
     slot.tickets.some((ticket) => {
+      if (!ticket.active) return false;
       const inventory = Number(ticket.inventory);
       return ticket.name.trim() && Number.isFinite(inventory) && inventory > 0;
     }),
   );
   if (!hasSellableTicket) {
-    return "Cannot publish: add at least one ticket type with inventory greater than 0.";
+    return "Cannot publish: add at least one active ticket type with inventory greater than 0.";
   }
   return null;
 }
@@ -171,6 +182,7 @@ export function AdminCatalog() {
   const [cities, setCities] = useState<AdminCity[]>([]);
   const [selectedCityId, setSelectedCityId] = useState("");
   const [showtimes, setShowtimes] = useState<ShowtimeDraft[]>([emptyShowtime()]);
+  const [venueActive, setVenueActive] = useState(true);
   const [feeSetting, setFeeSetting] = useState<AdminFeeSetting | null>(null);
   const [cityEditing, setCityEditing] = useState<AdminCity | null>(null);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
@@ -229,7 +241,7 @@ export function AdminCatalog() {
   }, []);
 
   useEffect(() => {
-    if (!session?.accessToken) return;
+    if (!isAdminSession(session) || !session?.accessToken) return;
     const token = session.accessToken;
     void (async () => {
       try {
@@ -248,6 +260,7 @@ export function AdminCatalog() {
 
   useEffect(() => {
     setShowtimes(showtimesFromShow(editing));
+    setVenueActive(editing?.venue?.active !== false);
   }, [editing]);
 
   function beginEdit(show: CatalogShow) {
@@ -260,6 +273,7 @@ export function AdminCatalog() {
   function cancelEdit() {
     setEditing(null);
     setShowtimes([emptyShowtime()]);
+    setVenueActive(true);
     setError("");
     setMessage("");
   }
@@ -284,6 +298,138 @@ export function AdminCatalog() {
     );
   }
 
+  async function setResourceActive(
+    path: string,
+    active: boolean,
+  ): Promise<void> {
+    if (!session?.accessToken) throw new Error("Sign in required.");
+    await apiRequest(path, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+      body: JSON.stringify({ active }),
+    });
+  }
+
+  async function toggleVenueActive() {
+    const venueId = editing?.venue?.id ?? editing?.venueId;
+    if (!venueId || !session?.accessToken) return;
+    const next = !venueActive;
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      await setResourceActive(`admin/venues/${encodeURIComponent(venueId)}`, next);
+      setVenueActive(next);
+      setEditing((current) =>
+        current
+          ? {
+              ...current,
+              venue: current.venue
+                ? { ...current.venue, active: next }
+                : { id: venueId, active: next },
+            }
+          : current,
+      );
+      setMessage(next ? "Venue reactivated." : "Venue deactivated (hidden from public catalog).");
+      await loadShows(session.accessToken);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to update venue.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function removeOrDeactivateShowtime(slot: ShowtimeDraft) {
+    setError("");
+    setMessage("");
+    if (!slot.id) {
+      setShowtimes((current) => {
+        const next = current.filter((item) => item.key !== slot.key);
+        return next.length ? next : [emptyShowtime()];
+      });
+      return;
+    }
+    setPending(true);
+    try {
+      await setResourceActive(`admin/showtimes/${encodeURIComponent(slot.id)}`, false);
+      setShowtimes((current) =>
+        current.map((item) => (item.key === slot.key ? { ...item, active: false } : item)),
+      );
+      setMessage("Showtime deactivated.");
+      if (session?.accessToken) await loadShows(session.accessToken);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to deactivate showtime.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function reactivateShowtime(slot: ShowtimeDraft) {
+    if (!slot.id) {
+      updateShowtime(slot.key, { active: true });
+      return;
+    }
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      await setResourceActive(`admin/showtimes/${encodeURIComponent(slot.id)}`, true);
+      updateShowtime(slot.key, { active: true });
+      setMessage("Showtime reactivated.");
+      if (session?.accessToken) await loadShows(session.accessToken);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to reactivate showtime.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function removeOrDeactivateTicket(slotKey: string, ticket: TicketDraft) {
+    setError("");
+    setMessage("");
+    if (!ticket.id) {
+      setShowtimes((current) =>
+        current.map((slot) => {
+          if (slot.key !== slotKey) return slot;
+          const tickets = slot.tickets.filter((row) => row.key !== ticket.key);
+          return { ...slot, tickets: tickets.length ? tickets : [emptyTicket()] };
+        }),
+      );
+      return;
+    }
+    setPending(true);
+    try {
+      await setResourceActive(`admin/ticket-types/${encodeURIComponent(ticket.id)}`, false);
+      updateTicket(slotKey, ticket.key, { active: false });
+      setMessage("Ticket type deactivated.");
+      if (session?.accessToken) await loadShows(session.accessToken);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to deactivate ticket type.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function reactivateTicket(slotKey: string, ticket: TicketDraft) {
+    if (!ticket.id) {
+      updateTicket(slotKey, ticket.key, { active: true });
+      return;
+    }
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      await setResourceActive(`admin/ticket-types/${encodeURIComponent(ticket.id)}`, true);
+      updateTicket(slotKey, ticket.key, { active: true });
+      setMessage("Ticket type reactivated.");
+      if (session?.accessToken) await loadShows(session.accessToken);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to reactivate ticket type.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function saveShow(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!session?.accessToken) return;
@@ -299,12 +445,16 @@ export function AdminCatalog() {
       if (!city?.id) throw new Error("Select a city. Create one under Cities if the list is empty.");
 
       const slotsToSave = showtimes.filter((slot) => slot.startsAt.trim());
-      if (!slotsToSave.length) {
-        throw new Error("Add at least one showtime with a start time.");
+      if (!slotsToSave.some((slot) => slot.active)) {
+        throw new Error("Add at least one active showtime with a start time.");
       }
       for (const slot of slotsToSave) {
-        if (!slot.tickets.length) throw new Error("Each showtime needs at least one ticket type.");
+        if (!slot.active) continue;
+        if (!slot.tickets.filter((ticket) => ticket.active).length) {
+          throw new Error("Each active showtime needs at least one active ticket type.");
+        }
         for (const ticket of slot.tickets) {
+          if (!ticket.active) continue;
           if (!ticket.name.trim()) throw new Error("Ticket type name is required.");
           const price = Number(ticket.priceRupees);
           const inventory = Number(ticket.inventory);
@@ -331,17 +481,19 @@ export function AdminCatalog() {
             name: fields.venueName,
             address: fields.address || undefined,
             cityId: city.id,
+            active: venueActive,
           }),
         },
       );
       const venueId = resourceId(venue) ?? existingVenueId;
       if (!venueId) throw new Error("The venue API did not return an ID.");
 
+      const mediaUrl = String(fields.mediaUrl ?? "").trim() || undefined;
       const showPayload = {
         title: fields.title,
         category: fields.category,
         description: fields.description,
-        mediaUrl: fields.imageUrl || undefined,
+        mediaUrl,
         venueId,
       };
       const savedShow = await apiRequest<{ id: string }>(
@@ -359,6 +511,8 @@ export function AdminCatalog() {
         const showtimePayload = {
           showId,
           startsAt: new Date(slot.startsAt).toISOString(),
+          endsAt: slot.endsAt.trim() ? new Date(slot.endsAt).toISOString() : null,
+          active: slot.active,
         };
         const savedSlot = await apiRequest<{ id: string }>(
           slot.id ? `admin/showtimes/${encodeURIComponent(slot.id)}` : "admin/showtimes",
@@ -375,10 +529,11 @@ export function AdminCatalog() {
           const inventory = Number(ticket.inventory);
           const ticketPayload = {
             showtimeId,
-            name: ticket.name.trim(),
-            pricePaise: Math.round(Number(ticket.priceRupees) * 100),
-            inventory,
-            remaining: inventory,
+            name: ticket.name.trim() || "General",
+            pricePaise: Math.round(Number(ticket.priceRupees || 0) * 100),
+            inventory: Number.isFinite(inventory) ? inventory : 0,
+            remaining: Number.isFinite(inventory) ? inventory : 0,
+            active: ticket.active,
           };
           await apiRequest(
             ticket.id
@@ -417,6 +572,7 @@ export function AdminCatalog() {
       );
       setEditing(null);
       setShowtimes([emptyShowtime()]);
+      setVenueActive(true);
       form.reset();
       await loadShows(session.accessToken);
     } catch (reason) {
@@ -542,11 +698,11 @@ export function AdminCatalog() {
   }
 
   useEffect(() => {
-    if (section !== "bookings" || !session?.accessToken) return;
+    if (section !== "bookings" || !isAdminSession(session) || !session?.accessToken) return;
     void runBookingsQuery();
     // Initial load when opening the Bookings tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, session?.accessToken]);
+  }, [section, session?.accessToken, session?.user?.role]);
 
   if (!session?.accessToken) {
     return (
@@ -556,6 +712,37 @@ export function AdminCatalog() {
           <h1>Admin catalog</h1>
           <p>Sign in with an admin account to manage shows, cities, fees, and bookings.</p>
           <Link className="primary-button" href="/signin">Sign in</Link>
+        </section>
+      </main>
+    );
+  }
+
+  if (!isAdminSession(session)) {
+    return (
+      <main id="main-content" className="admin-page">
+        <Link className="wordmark" href="/">bobal<span>.</span></Link>
+        <section className="admin-auth-notice">
+          <h1>Admin access required</h1>
+          <p className="form-error" role="alert">
+            This account is signed in but is not an admin
+            {session.user?.role ? ` (role: ${session.user.role})` : ""}. Sign in with an admin account
+            to manage the catalog.
+          </p>
+          <div className="admin-form-actions">
+            <Link className="primary-button" href="/signin">
+              Sign in as admin
+            </Link>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                clearSession();
+                setSession(null);
+              }}
+            >
+              Sign out
+            </button>
+          </div>
         </section>
       </main>
     );
@@ -660,6 +847,27 @@ export function AdminCatalog() {
                 Venue address
                 <input name="address" defaultValue={editing?.venue?.address ?? ""} />
               </label>
+              {editing && (editing.venue?.id || editing.venueId) && (
+                <div className="admin-fields-row">
+                  <p className="admin-hint" style={{ margin: 0 }}>
+                    Venue status:{" "}
+                    <span className={`status-pill ${venueActive ? "is-published" : "is-inactive"}`}>
+                      {venueActive ? "Active" : "Inactive"}
+                    </span>
+                    {!venueActive && " — hidden from public catalog"}
+                  </p>
+                  <div className="admin-inline-actions">
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={pending}
+                      onClick={() => void toggleVenueActive()}
+                    >
+                      {venueActive ? "Deactivate venue" : "Reactivate venue"}
+                    </button>
+                  </div>
+                </div>
+              )}
               <label>
                 Description
                 <textarea
@@ -671,7 +879,12 @@ export function AdminCatalog() {
               </label>
               <label>
                 Image URL
-                <input name="imageUrl" defaultValue={editing?.imageUrl ?? editing?.mediaUrl ?? ""} type="url" />
+                <input
+                  name="mediaUrl"
+                  defaultValue={editing?.mediaUrl ?? editing?.imageUrl ?? ""}
+                  type="url"
+                  placeholder="https://"
+                />
               </label>
 
               <div className="admin-slot-header">
@@ -684,10 +897,20 @@ export function AdminCatalog() {
                   Add showtime
                 </button>
               </div>
+              <p className="admin-hint">
+                Inactive showtimes and ticket types stay visible so you can reactivate them. Remove
+                soft-deactivates persisted rows (`active: false`), not hard delete.
+              </p>
 
               {showtimes.map((slot, slotIndex) => (
-                <fieldset className="admin-slot" key={slot.key}>
-                  <legend>Showtime {slotIndex + 1}</legend>
+                <fieldset
+                  className={`admin-slot${slot.active ? "" : " is-inactive"}`}
+                  key={slot.key}
+                >
+                  <legend>
+                    Showtime {slotIndex + 1}
+                    {!slot.active ? " (inactive)" : ""}
+                  </legend>
                   <div className="admin-fields-row">
                     <label>
                       Starts at
@@ -695,35 +918,60 @@ export function AdminCatalog() {
                         type="datetime-local"
                         value={slot.startsAt}
                         onChange={(event) => updateShowtime(slot.key, { startsAt: event.target.value })}
-                        required={slotIndex === 0}
+                        required={slot.active && slotIndex === 0}
+                        disabled={!slot.active}
                       />
                     </label>
-                    <div className="admin-inline-actions">
-                      {showtimes.length > 1 && (
+                    <label>
+                      Ends at (optional)
+                      <input
+                        type="datetime-local"
+                        value={slot.endsAt}
+                        onChange={(event) => updateShowtime(slot.key, { endsAt: event.target.value })}
+                        disabled={!slot.active}
+                      />
+                    </label>
+                  </div>
+                  <div className="admin-inline-actions">
+                    {slot.active ? (
+                      (showtimes.filter((item) => item.active).length > 1 || slot.id) && (
                         <button
                           type="button"
                           className="text-button"
-                          onClick={() =>
-                            setShowtimes((current) => current.filter((item) => item.key !== slot.key))
-                          }
+                          disabled={pending}
+                          onClick={() => void removeOrDeactivateShowtime(slot)}
                         >
-                          Remove showtime
+                          {slot.id ? "Deactivate showtime" : "Remove showtime"}
                         </button>
-                      )}
-                    </div>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={pending}
+                        onClick={() => void reactivateShowtime(slot)}
+                      >
+                        Reactivate showtime
+                      </button>
+                    )}
                   </div>
 
                   {slot.tickets.map((ticket, ticketIndex) => (
-                    <div className="admin-ticket" key={ticket.key}>
+                    <div
+                      className={`admin-ticket${ticket.active ? "" : " is-inactive"}`}
+                      key={ticket.key}
+                    >
                       <div className="admin-fields-row">
                         <label>
                           Ticket type
+                          {!ticket.active ? " (inactive)" : ""}
                           <input
                             value={ticket.name}
                             onChange={(event) =>
                               updateTicket(slot.key, ticket.key, { name: event.target.value })
                             }
-                            required
+                            required={slot.active && ticket.active}
+                            disabled={!ticket.active}
                           />
                         </label>
                         <label>
@@ -736,7 +984,8 @@ export function AdminCatalog() {
                             onChange={(event) =>
                               updateTicket(slot.key, ticket.key, { priceRupees: event.target.value })
                             }
-                            required
+                            required={slot.active && ticket.active}
+                            disabled={!ticket.active}
                           />
                         </label>
                       </div>
@@ -751,45 +1000,49 @@ export function AdminCatalog() {
                             onChange={(event) =>
                               updateTicket(slot.key, ticket.key, { inventory: event.target.value })
                             }
-                            required
+                            required={slot.active && ticket.active}
+                            disabled={!ticket.active}
                           />
                         </label>
                         <div className="admin-inline-actions">
-                          {slot.tickets.length > 1 && (
+                          {ticket.active ? (
+                            <>
+                              {(slot.tickets.filter((row) => row.active).length > 1 || ticket.id) && (
+                                <button
+                                  type="button"
+                                  className="text-button"
+                                  disabled={pending}
+                                  onClick={() => void removeOrDeactivateTicket(slot.key, ticket)}
+                                >
+                                  {ticket.id ? "Deactivate ticket" : "Remove ticket"}
+                                </button>
+                              )}
+                              {ticketIndex === slot.tickets.length - 1 && slot.active && (
+                                <button
+                                  type="button"
+                                  className="text-button"
+                                  onClick={() =>
+                                    setShowtimes((current) =>
+                                      current.map((item) =>
+                                        item.key === slot.key
+                                          ? { ...item, tickets: [...item.tickets, emptyTicket()] }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  Add ticket type
+                                </button>
+                              )}
+                            </>
+                          ) : (
                             <button
                               type="button"
                               className="text-button"
-                              onClick={() =>
-                                setShowtimes((current) =>
-                                  current.map((item) =>
-                                    item.key === slot.key
-                                      ? {
-                                          ...item,
-                                          tickets: item.tickets.filter((row) => row.key !== ticket.key),
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
+                              disabled={pending}
+                              onClick={() => void reactivateTicket(slot.key, ticket)}
                             >
-                              Remove ticket
-                            </button>
-                          )}
-                          {ticketIndex === slot.tickets.length - 1 && (
-                            <button
-                              type="button"
-                              className="text-button"
-                              onClick={() =>
-                                setShowtimes((current) =>
-                                  current.map((item) =>
-                                    item.key === slot.key
-                                      ? { ...item, tickets: [...item.tickets, emptyTicket()] }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            >
-                              Add ticket type
+                              Reactivate ticket
                             </button>
                           )}
                         </div>
@@ -828,17 +1081,31 @@ export function AdminCatalog() {
               {shows.length ? (
                 shows.map((show) => {
                   const published = Boolean(show.published ?? show.isPublished);
-                  const slotCount = show.showtimes?.length ?? 0;
+                  const venueIsActive = show.venue?.active !== false;
+                  const activeSlots =
+                    show.showtimes?.filter((slot) => slot.active !== false).length ?? 0;
+                  const inactiveSlots =
+                    (show.showtimes?.length ?? 0) - activeSlots;
                   return (
                     <article className="admin-show" key={show.id}>
                       <div>
                         <h3>{showTitle(show)}</h3>
                         <p>
                           {show.venue?.name ?? show.venueName ?? show.city ?? "Venue not specified"}
-                          {slotCount ? ` · ${slotCount} showtime${slotCount === 1 ? "" : "s"}` : ""}
+                          {activeSlots
+                            ? ` · ${activeSlots} active showtime${activeSlots === 1 ? "" : "s"}`
+                            : ""}
+                          {inactiveSlots > 0
+                            ? ` · ${inactiveSlots} inactive`
+                            : ""}
                         </p>
                         <span className={`status-pill ${published ? "is-published" : ""}`}>
                           {published ? "Published" : "Draft"}
+                        </span>{" "}
+                        <span
+                          className={`status-pill ${venueIsActive ? "is-published" : "is-inactive"}`}
+                        >
+                          {venueIsActive ? "Venue active" : "Venue inactive"}
                         </span>
                       </div>
                       <div className="admin-show-actions">

@@ -6,8 +6,22 @@ import { FeeSetting } from "../catalog/entities/fee-setting.entity";
 import { Show } from "../catalog/entities/show.entity";
 import { Showtime } from "../catalog/entities/showtime.entity";
 import { TicketType } from "../catalog/entities/ticket-type.entity";
+import { Venue } from "../catalog/entities/venue.entity";
 import { Booking, BookingStatus } from "../bookings/entities/booking.entity";
 import { Payment, PaymentStatus } from "../payments/entities/payment.entity";
+import {
+  CreateCityDto,
+  CreateShowDto,
+  CreateShowtimeDto,
+  CreateTicketTypeDto,
+  CreateVenueDto,
+  UpdateCityDto,
+  UpdateShowDto,
+  UpdateShowtimeDto,
+  UpdateTicketTypeDto,
+  UpdateVenueDto,
+  UpsertFeeSettingDto,
+} from "./dto";
 
 /** Admin bookings list filters `from`/`to` against this column (ISO query params). */
 export const ADMIN_BOOKINGS_DATE_FILTER_FIELD = "createdAt" as const;
@@ -36,6 +50,7 @@ export class AdminService {
     @InjectRepository(City) private readonly cities: Repository<City>,
     @InjectRepository(FeeSetting) private readonly fees: Repository<FeeSetting>,
     @InjectRepository(Booking) private readonly bookings: Repository<Booking>,
+    @InjectRepository(Venue) private readonly venues: Repository<Venue>,
   ) {}
 
   /**
@@ -63,8 +78,41 @@ export class AdminService {
     }
   }
 
-  async createShow(body: Partial<Show>) {
-    const show = await this.shows.save(this.shows.create(body));
+  createVenue(body: CreateVenueDto) {
+    return this.venues.save(
+      this.venues.create({
+        name: body.name.trim(),
+        address: body.address ?? null,
+        cityId: body.cityId,
+        active: body.active !== undefined ? body.active : true,
+      }),
+    );
+  }
+
+  async updateVenue(id: string, body: UpdateVenueDto) {
+    const current = await this.venues.findOne({ where: { id } });
+    if (!current) throw new NotFoundException("Venue not found");
+    return this.venues.save({
+      ...current,
+      ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+      ...(body.address !== undefined ? { address: body.address } : {}),
+      ...(body.cityId !== undefined ? { cityId: body.cityId } : {}),
+      ...(body.active !== undefined ? { active: body.active } : {}),
+      id,
+    });
+  }
+
+  async createShow(body: CreateShowDto) {
+    const show = await this.shows.save(
+      this.shows.create({
+        title: body.title.trim(),
+        category: body.category,
+        description: body.description ?? null,
+        mediaUrl: body.mediaUrl ?? null,
+        venueId: body.venueId,
+        published: body.published ?? false,
+      }),
+    );
     if (show.published) {
       try {
         await this.assertShowPublishable(show.id);
@@ -76,7 +124,7 @@ export class AdminService {
     return show;
   }
 
-  async updateShow(id: string, body: Partial<Show>) {
+  async updateShow(id: string, body: UpdateShowDto) {
     const current = await this.shows.findOne({ where: { id } });
     if (!current) throw new NotFoundException("Show not found");
     const nextPublished = body.published !== undefined ? body.published : current.published;
@@ -84,17 +132,79 @@ export class AdminService {
     if (nextPublished === true && body.published === true) {
       await this.assertShowPublishable(id);
     }
-    return this.shows.save({ ...current, ...body, id });
+    return this.shows.save({
+      ...current,
+      ...(body.title !== undefined ? { title: body.title.trim() } : {}),
+      ...(body.category !== undefined ? { category: body.category } : {}),
+      ...(body.description !== undefined ? { description: body.description } : {}),
+      ...(body.mediaUrl !== undefined ? { mediaUrl: body.mediaUrl } : {}),
+      ...(body.venueId !== undefined ? { venueId: body.venueId } : {}),
+      ...(body.published !== undefined ? { published: body.published } : {}),
+      id,
+    });
+  }
+
+  createShowtime(body: CreateShowtimeDto) {
+    return this.showtimes.save(
+      this.showtimes.create({
+        showId: body.showId,
+        startsAt: new Date(body.startsAt),
+        endsAt: body.endsAt ? new Date(body.endsAt) : null,
+        active: body.active !== undefined ? body.active : true,
+      }),
+    );
+  }
+
+  async updateShowtime(id: string, body: UpdateShowtimeDto) {
+    const current = await this.showtimes.findOne({ where: { id } });
+    if (!current) throw new NotFoundException("Showtime not found");
+    return this.showtimes.save({
+      ...current,
+      ...(body.showId !== undefined ? { showId: body.showId } : {}),
+      ...(body.startsAt !== undefined ? { startsAt: new Date(body.startsAt) } : {}),
+      ...(body.endsAt !== undefined ? { endsAt: body.endsAt ? new Date(body.endsAt) : null } : {}),
+      ...(body.active !== undefined ? { active: body.active } : {}),
+      id,
+    });
+  }
+
+  createTicketType(body: CreateTicketTypeDto) {
+    return this.tickets.save(
+      this.tickets.create({
+        showtimeId: body.showtimeId,
+        name: body.name.trim(),
+        pricePaise: String(body.pricePaise),
+        inventory: body.inventory,
+        remaining: body.inventory,
+        active: body.active !== undefined ? body.active : true,
+      }),
+    );
+  }
+
+  async updateTicketType(id: string, body: UpdateTicketTypeDto) {
+    const current = await this.tickets.findOne({ where: { id } });
+    if (!current) throw new BadRequestException("Ticket type not found");
+    const updated: TicketType = {
+      ...current,
+      ...(body.showtimeId !== undefined ? { showtimeId: body.showtimeId } : {}),
+      ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+      ...(body.pricePaise !== undefined ? { pricePaise: String(body.pricePaise) } : {}),
+      ...(body.active !== undefined ? { active: body.active } : {}),
+      id,
+    };
+    if (body.inventory !== undefined) {
+      const sold = current.inventory - current.remaining;
+      updated.inventory = body.inventory;
+      updated.remaining = Math.max(0, body.inventory - sold);
+    }
+    return this.tickets.save(updated);
   }
 
   listCities() {
     return this.cities.find({ order: { name: "ASC" } });
   }
 
-  async createCity(body: Partial<City>) {
-    if (!body.name?.trim() || !body.slug?.trim()) {
-      throw new BadRequestException("City name and slug are required");
-    }
+  async createCity(body: CreateCityDto) {
     const slug = body.slug.trim().toLowerCase();
     const existing = await this.cities.findOne({ where: { slug } });
     if (existing) {
@@ -114,7 +224,7 @@ export class AdminService {
     );
   }
 
-  async updateCity(id: string, body: Partial<City>) {
+  async updateCity(id: string, body: UpdateCityDto) {
     const current = await this.cities.findOne({ where: { id } });
     if (!current) throw new NotFoundException("City not found");
     const next = {
@@ -133,14 +243,7 @@ export class AdminService {
     return this.fees.find({ order: { id: "ASC" }, take: 1 }).then((rows) => rows[0] ?? null);
   }
 
-  async upsertFeeSetting(body: Partial<FeeSetting>) {
-    if (body.platformFeePaise !== undefined && (!Number.isInteger(body.platformFeePaise) || body.platformFeePaise < 0)) {
-      throw new BadRequestException("platformFeePaise must be a non-negative integer (paise)");
-    }
-    if (body.gstBasisPoints !== undefined && (!Number.isInteger(body.gstBasisPoints) || body.gstBasisPoints < 0)) {
-      throw new BadRequestException("gstBasisPoints must be a non-negative integer (e.g. 1800 = 18%)");
-    }
-
+  async upsertFeeSetting(body: UpsertFeeSettingDto) {
     let current = await this.fees.findOne({ where: { active: true } });
     if (!current) {
       const any = await this.fees.find({ take: 1 });

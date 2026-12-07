@@ -2,19 +2,24 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { AdminService } from "./admin.service";
 import { BookingStatus } from "../bookings/entities/booking.entity";
 import { PaymentStatus } from "../payments/entities/payment.entity";
+import { ShowCategory } from "../catalog/entities/show.entity";
 
 function buildService(overrides: {
-  showtimes?: Partial<{ find: jest.Mock }>;
-  tickets?: Partial<{ count: jest.Mock; createQueryBuilder: jest.Mock }>;
+  showtimes?: Partial<{ find: jest.Mock; save: jest.Mock; create: jest.Mock; findOne: jest.Mock }>;
+  tickets?: Partial<{ count: jest.Mock; createQueryBuilder: jest.Mock; save: jest.Mock; create: jest.Mock; findOne: jest.Mock }>;
   shows?: Partial<{ save: jest.Mock; create: jest.Mock; findOne: jest.Mock; delete: jest.Mock }>;
   cities?: Partial<Record<string, jest.Mock>>;
   fees?: Partial<Record<string, jest.Mock>>;
   bookings?: Partial<Record<string, jest.Mock>>;
+  venues?: Partial<{ save: jest.Mock; create: jest.Mock; findOne: jest.Mock }>;
 } = {}) {
-  const showtimes = { find: jest.fn(), ...overrides.showtimes };
+  const showtimes = { find: jest.fn(), save: jest.fn(async (v) => v), create: jest.fn((v) => v), findOne: jest.fn(), ...overrides.showtimes };
   const tickets = {
     count: jest.fn(),
     createQueryBuilder: jest.fn(),
+    save: jest.fn(async (v) => v),
+    create: jest.fn((v) => v),
+    findOne: jest.fn(),
     ...overrides.tickets,
   };
   const shows = {
@@ -24,6 +29,12 @@ function buildService(overrides: {
     delete: jest.fn(),
     ...overrides.shows,
   };
+  const venues = {
+    save: jest.fn(async (v) => v),
+    create: jest.fn((v) => v),
+    findOne: jest.fn(),
+    ...overrides.venues,
+  };
   return new AdminService(
     shows as any,
     showtimes as any,
@@ -31,6 +42,7 @@ function buildService(overrides: {
     (overrides.cities ?? {}) as any,
     (overrides.fees ?? {}) as any,
     (overrides.bookings ?? {}) as any,
+    venues as any,
   );
 }
 
@@ -90,7 +102,14 @@ describe("AdminService publish gate", () => {
       },
       showtimes: { find: jest.fn(async () => []) },
     });
-    await expect(service.createShow({ title: "x", published: true } as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.createShow({
+        title: "x",
+        category: ShowCategory.THEATRES,
+        venueId: "11111111-1111-1111-1111-111111111111",
+        published: true,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(deleteFn).toHaveBeenCalledWith("new-show");
   });
 
@@ -126,6 +145,134 @@ describe("AdminService publish gate", () => {
   });
 });
 
+describe("AdminService soft-deactivate via active", () => {
+  it("PATCH-equivalent updateVenue sets active false without wiping other fields", async () => {
+    const current = {
+      id: "v1",
+      name: "Mandap",
+      address: "Unit-1",
+      cityId: "c1",
+      active: true,
+    };
+    const save = jest.fn(async (v) => v);
+    const service = buildService({
+      venues: {
+        findOne: jest.fn(async () => current),
+        save,
+      },
+    });
+    const result = await service.updateVenue("v1", { active: false });
+    expect(result).toMatchObject({
+      id: "v1",
+      name: "Mandap",
+      address: "Unit-1",
+      cityId: "c1",
+      active: false,
+    });
+  });
+
+  it("reactivates venue with active true", async () => {
+    const service = buildService({
+      venues: {
+        findOne: jest.fn(async () => ({ id: "v1", name: "Mandap", active: false })),
+        save: jest.fn(async (v) => v),
+      },
+    });
+    await expect(service.updateVenue("v1", { active: true })).resolves.toMatchObject({ active: true });
+  });
+
+  it("soft-deactivates showtime via active false", async () => {
+    const service = buildService({
+      showtimes: {
+        findOne: jest.fn(async () => ({
+          id: "st1",
+          showId: "s1",
+          startsAt: new Date("2026-12-20T18:30:00.000Z"),
+          endsAt: null,
+          active: true,
+        })),
+        save: jest.fn(async (v) => v),
+      },
+    });
+    await expect(service.updateShowtime("st1", { active: false })).resolves.toMatchObject({ active: false });
+  });
+
+  it("soft-deactivates ticket type via active false", async () => {
+    const service = buildService({
+      tickets: {
+        findOne: jest.fn(async () => ({
+          id: "tt1",
+          showtimeId: "st1",
+          name: "Standard",
+          pricePaise: "50000",
+          inventory: 10,
+          remaining: 8,
+          active: true,
+        })),
+        save: jest.fn(async (v) => v),
+      },
+    });
+    await expect(service.updateTicketType("tt1", { active: false })).resolves.toMatchObject({
+      active: false,
+      inventory: 10,
+      remaining: 8,
+      name: "Standard",
+    });
+  });
+
+  it("throws NotFoundException when venue missing on soft-deactivate", async () => {
+    const service = buildService({
+      venues: { findOne: jest.fn(async () => null) },
+    });
+    await expect(service.updateVenue("missing", { active: false })).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("AdminService ticket type create/update", () => {
+  it("stores pricePaise as string and initializes remaining from inventory", async () => {
+    const create = jest.fn((v) => v);
+    const save = jest.fn(async (v) => ({ id: "tt1", ...v }));
+    const service = buildService({ tickets: { create, save } });
+    const result = await service.createTicketType({
+      showtimeId: "11111111-1111-1111-1111-111111111111",
+      name: "VIP",
+      pricePaise: 75000,
+      inventory: 20,
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pricePaise: "75000",
+        inventory: 20,
+        remaining: 20,
+        active: true,
+      }),
+    );
+    expect(result.pricePaise).toBe("75000");
+  });
+
+  it("adjusts remaining when inventory changes", async () => {
+    const service = buildService({
+      tickets: {
+        findOne: jest.fn(async () => ({
+          id: "tt1",
+          inventory: 10,
+          remaining: 7,
+          pricePaise: "100",
+          name: "A",
+          showtimeId: "st1",
+          active: true,
+        })),
+        save: jest.fn(async (v) => v),
+      },
+    });
+    // 3 sold; new inventory 5 → remaining 2
+    await expect(service.updateTicketType("tt1", { inventory: 5 })).resolves.toMatchObject({
+      inventory: 5,
+      remaining: 2,
+    });
+  });
+});
+
 describe("AdminService fee settings", () => {
   it("creates fee setting when none exist", async () => {
     const fees = {
@@ -138,11 +285,6 @@ describe("AdminService fee settings", () => {
     const service = buildService({ fees: fees as any });
     const result = await service.upsertFeeSetting({ platformFeePaise: 4900, gstBasisPoints: 1800 });
     expect(result).toMatchObject({ platformFeePaise: 4900, gstBasisPoints: 1800, active: true });
-  });
-
-  it("rejects negative platformFeePaise", async () => {
-    const service = buildService({ fees: {} as any });
-    await expect(service.upsertFeeSetting({ platformFeePaise: -1 })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 

@@ -1,6 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCatalogCities, getCatalogShow, getCatalogShows, showTitle, formatPaise, formatPrice } from "@/lib/api";
+import {
+  catalogLoadErrorMessage,
+  formatPaise,
+  formatPrice,
+  getCatalogCities,
+  getCatalogShow,
+  getCatalogShows,
+  showTitle,
+  type CatalogShow,
+} from "@/lib/api";
 import { IconBox, SiteFooter, SiteHeader } from "@/components/site-chrome";
 
 interface ShowPageProps {
@@ -55,24 +64,56 @@ function formatClock(value: string) {
 
 export default async function ShowPage({ params }: ShowPageProps) {
   const { showId } = await params;
-  const show = await getCatalogShow(showId);
+  let show: CatalogShow | null = null;
+  let showLoadError: string | null = null;
+  try {
+    show = await getCatalogShow(showId);
+  } catch (error) {
+    showLoadError = catalogLoadErrorMessage(error, "Unable to load this show.");
+  }
+  if (showLoadError) {
+    return (
+      <main id="main-content" className="min-h-screen bg-white px-[7%] py-16 font-poppins text-[#111]">
+        <div className="mx-auto max-w-content rounded-bobal-card border border-[#dde3e4] px-8 py-10" role="alert">
+          <h1 className="m-0 font-poppins text-[32px] font-bold text-bobal-teal">Couldn’t load show</h1>
+          <p className="mt-3 text-[#67756d]">{showLoadError}</p>
+          <Link className="mt-6 inline-flex font-semibold text-bobal-orange" href="/">Back home</Link>
+        </div>
+      </main>
+    );
+  }
   if (!show) notFound();
 
   const venueCity = typeof show.venue?.city === "string"
     ? show.venue.city
     : show.venue?.city?.name;
   const city = show.city ?? venueCity ?? "Bhubaneswar";
-  const [cities, related] = await Promise.all([
+
+  let cities: Array<{ id?: string; name: string; slug: string }> = [];
+  let related: CatalogShow[] = [];
+  let relatedError: string | null = null;
+  const [citiesResult, relatedResult] = await Promise.allSettled([
     getCatalogCities(),
     getCatalogShows(new URLSearchParams({ city }).toString()),
   ]);
+  if (citiesResult.status === "fulfilled") {
+    cities = citiesResult.value;
+  }
+  if (relatedResult.status === "fulfilled") {
+    related = relatedResult.value;
+  } else {
+    relatedError = catalogLoadErrorMessage(relatedResult.reason);
+  }
 
   const firstSlot = show.showtimes?.[0];
   const firstTicket = firstSlot?.ticketTypes?.[0];
   const ticketPricePaise = firstTicket?.pricePaise ?? firstTicket?.priceInPaise ?? show.pricePaise;
-  const price = ticketPricePaise !== undefined
-    ? formatPaise(ticketPricePaise)
-    : formatPrice(firstTicket?.price ?? show.startingPrice);
+  const price =
+    show.startingPricePaise != null && Number.isFinite(Number(show.startingPricePaise))
+      ? formatPaise(show.startingPricePaise)
+      : ticketPricePaise !== undefined
+        ? formatPaise(ticketPricePaise)
+        : formatPrice(firstTicket?.price ?? show.startingPrice);
   const showDate = firstSlot?.startsAt ?? firstSlot?.dateTime;
   const media = show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl ?? "/figma/upcoming-main.png";
   const relatedCards = related
@@ -88,20 +129,24 @@ export default async function ShowPage({ params }: ShowPageProps) {
       blurb: item.description ?? item.venue?.name ?? "Odisha",
       image: item.imageUrl ?? item.coverImageUrl ?? item.mediaUrl ?? "/figma/cat-theatres.png",
     }));
-  const elsewhereCards = relatedCards.length >= 4 ? relatedCards : [...elsewhereFallback];
+  const elsewhereCards = relatedCards.length
+    ? relatedCards
+    : relatedError
+      ? []
+      : [...elsewhereFallback];
   const dateLabel = showDate
     ? new Date(showDate).toLocaleDateString("en-IN", {
         weekday: "long",
         day: "numeric",
         month: "long",
       })
-    : "Sunday, 20th December";
-  const endsAt = (firstSlot as { endsAt?: string } | undefined)?.endsAt;
+    : "Date to be announced";
+  const endsAt = firstSlot?.endsAt;
   const timeLabel = showDate
     ? endsAt
       ? `${formatClock(showDate)} – ${formatClock(endsAt)}`
       : formatClock(showDate)
-    : "6:30 – 8:30";
+    : "Showtimes on checkout";
   const tagline = "Odissi, jatra, and the night’s play";
   const bodyCopy = show.description
     && show.description !== tagline
@@ -158,7 +203,7 @@ export default async function ShowPage({ params }: ShowPageProps) {
           </p>
 
           <p className="my-[18px] font-poppins text-[28px] font-bold leading-[1.2] text-bobal-ink">
-            {price !== "Price on request" ? `${price} onwards` : "₹100 onwards"}
+            {price !== "Price on request" ? `${price} onwards` : "Price on request"}
           </p>
           <Link
             className={ctaClass}
@@ -176,34 +221,44 @@ export default async function ShowPage({ params }: ShowPageProps) {
         <p className="mx-auto mb-7 max-w-content text-center font-poppins text-[22px] font-medium leading-[1.3] text-[#707070]">
           Popular activities
         </p>
-        <div className="mx-auto grid max-w-content grid-cols-1 gap-[22px] sm:grid-cols-2 xl:grid-cols-4">
-          {elsewhereCards.map((item) => (
-            <Link
-              className="relative block min-h-[485px] overflow-hidden rounded-bobal-card text-white shadow-[0_10px_28px_rgba(0,0,0,0.14)]"
-              href={item.href}
-              key={item.id}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="absolute inset-0 size-full object-cover"
-                src={item.image}
-                alt=""
-              />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/5 from-35% to-black/72" />
-              <span className="absolute top-6 left-[22px] z-[2] inline-flex min-h-9 min-w-[77px] items-center justify-center rounded-[50px] bg-bobal-orange/30 px-3.5 py-2 font-poppins text-sm font-medium tracking-wide text-white">
-                {item.tag}
-              </span>
-              <div className="absolute right-[18px] bottom-7 left-[18px] z-[1] text-center">
-                <h3 className="mb-2 font-poppins text-[28px] font-semibold leading-[1.2] text-white">
-                  {item.title}
-                </h3>
-                <p className="m-0 font-poppins text-sm font-medium leading-[1.35] tracking-wide text-white">
-                  {item.blurb}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </div>
+        {relatedError ? (
+          <p className="mx-auto max-w-content text-center font-poppins text-base text-[#a63d2b]" role="alert">
+            Related shows unavailable — {relatedError}
+          </p>
+        ) : elsewhereCards.length ? (
+          <div className="mx-auto grid max-w-content grid-cols-1 gap-[22px] sm:grid-cols-2 xl:grid-cols-4">
+            {elsewhereCards.map((item) => (
+              <Link
+                className="relative block min-h-[485px] overflow-hidden rounded-bobal-card text-white shadow-[0_10px_28px_rgba(0,0,0,0.14)]"
+                href={item.href}
+                key={item.id}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className="absolute inset-0 size-full object-cover"
+                  src={item.image}
+                  alt=""
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/5 from-35% to-black/72" />
+                <span className="absolute top-6 left-[22px] z-[2] inline-flex min-h-9 min-w-[77px] items-center justify-center rounded-[50px] bg-bobal-orange/30 px-3.5 py-2 font-poppins text-sm font-medium tracking-wide text-white">
+                  {item.tag}
+                </span>
+                <div className="absolute right-[18px] bottom-7 left-[18px] z-[1] text-center">
+                  <h3 className="mb-2 font-poppins text-[28px] font-semibold leading-[1.2] text-white">
+                    {item.title}
+                  </h3>
+                  <p className="m-0 font-poppins text-sm font-medium leading-[1.35] tracking-wide text-white">
+                    {item.blurb}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="mx-auto max-w-content text-center font-poppins text-base text-[#707070]">
+            More experiences will appear here as the catalog grows.
+          </p>
+        )}
       </section>
 
       <SiteFooter city={city} />

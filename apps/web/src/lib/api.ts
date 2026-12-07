@@ -18,7 +18,13 @@ export interface CatalogShow {
   category?: string;
   city?: string;
   description?: string;
-  venue?: { id?: string; name?: string; address?: string; city?: string | { id?: string; name?: string; slug?: string } };
+  venue?: {
+    id?: string;
+    name?: string;
+    address?: string;
+    active?: boolean;
+    city?: string | { id?: string; name?: string; slug?: string };
+  };
   venueName?: string;
   venueId?: string;
   location?: string;
@@ -28,6 +34,8 @@ export interface CatalogShow {
   coverImageUrl?: string;
   mediaUrl?: string;
   startingPrice?: number;
+  /** Min active ticket price across active showtimes (bigint string); null when none. */
+  startingPricePaise?: number | string | null;
   price?: number;
   pricePaise?: number | string;
   platformFeePaise?: number | string;
@@ -38,7 +46,9 @@ export interface CatalogShow {
   showtimes?: Array<{
     id: string;
     startsAt?: string;
+    endsAt?: string | null;
     dateTime?: string;
+    active?: boolean;
     ticketTypes?: Array<{
       id: string;
       name: string;
@@ -47,6 +57,7 @@ export interface CatalogShow {
       pricePaise?: number | string;
       remaining?: number;
       inventory?: number;
+      active?: boolean;
     }>;
     tickets?: Array<{
       id: string;
@@ -54,8 +65,14 @@ export interface CatalogShow {
       pricePaise?: number | string;
       inventory?: number;
       remaining?: number;
+      active?: boolean;
     }>;
   }>;
+}
+
+/** Client-side admin gate: JWT/session user.role must be `admin`. */
+export function isAdminSession(session: AuthSession | null | undefined): boolean {
+  return Boolean(session?.accessToken && session.user?.role === "admin");
 }
 
 const apiBaseUrl =
@@ -136,29 +153,26 @@ export async function apiRequest<T>(
 }
 
 export async function getCatalogShows(query = ""): Promise<CatalogShow[]> {
-  try {
-    const result = await apiRequest<
-      CatalogShow[] | { shows?: CatalogShow[]; items?: CatalogShow[]; data?: CatalogShow[] }
-    >(`catalog/shows${query ? `?${query}` : ""}`);
-    if (Array.isArray(result)) return result;
-    return result.shows ?? result.items ?? result.data ?? [];
-  } catch {
-    return [];
-  }
+  const result = await apiRequest<
+    CatalogShow[] | { shows?: CatalogShow[]; items?: CatalogShow[]; data?: CatalogShow[] }
+  >(`catalog/shows${query ? `?${query}` : ""}`);
+  if (Array.isArray(result)) return result;
+  return result.shows ?? result.items ?? result.data ?? [];
 }
 
 export async function getCatalogCities(): Promise<Array<{ id?: string; name: string; slug: string }>> {
-  try {
-    const result = await apiRequest<
-      Array<{ id?: string; name: string; slug: string }> | { cities?: Array<{ id?: string; name: string; slug: string }>; data?: Array<{ id?: string; name: string; slug: string }> }
-    >("catalog/cities");
-    if (Array.isArray(result)) return result;
-    return result.cities ?? result.data ?? [];
-  } catch {
-    return [{ name: "Bhubaneswar", slug: "bhubaneswar" }];
-  }
+  const result = await apiRequest<
+    | Array<{ id?: string; name: string; slug: string }>
+    | { cities?: Array<{ id?: string; name: string; slug: string }>; data?: Array<{ id?: string; name: string; slug: string }> }
+  >("catalog/cities");
+  if (Array.isArray(result)) return result;
+  return result.cities ?? result.data ?? [];
 }
 
+/**
+ * Returns null for published-not-found (404).
+ * Network / non-404 API failures propagate so callers can distinguish error vs missing.
+ */
 export async function getCatalogShow(id: string): Promise<CatalogShow | null> {
   try {
     const result = await apiRequest<CatalogShow | { show?: CatalogShow }>(
@@ -166,9 +180,15 @@ export async function getCatalogShow(id: string): Promise<CatalogShow | null> {
     );
     const wrapped = result as { show?: CatalogShow };
     return wrapped.show ?? (result as CatalogShow);
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as ApiError).status === 404) return null;
+    throw error;
   }
+}
+
+export function catalogLoadErrorMessage(error: unknown, fallback = "Unable to load catalog.") {
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
 }
 
 export const SESSION_STORAGE_KEY = "bobal.auth.session";

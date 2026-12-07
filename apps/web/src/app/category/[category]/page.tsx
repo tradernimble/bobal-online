@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { catalogCategories } from "@bobal/shared";
-import { getCatalogShows, showTitle, formatPrice } from "@/lib/api";
+import {
+  catalogLoadErrorMessage,
+  formatPaise,
+  formatPrice,
+  getCatalogShows,
+  showTitle,
+  type CatalogShow,
+} from "@/lib/api";
 import { AccountControl } from "@/components/account-control";
 
 const names: Record<string, string> = {
@@ -16,14 +23,28 @@ interface CategoryPageProps {
   searchParams: Promise<{ city?: string }>;
 }
 
+function priceLabel(show: CatalogShow) {
+  if (show.startingPricePaise != null && Number.isFinite(Number(show.startingPricePaise))) {
+    return `From ${formatPaise(show.startingPricePaise)}`;
+  }
+  if (show.startingPrice !== undefined) return `From ${formatPrice(show.startingPrice)}`;
+  return "View experience";
+}
+
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const [{ category }, { city = "Bhubaneswar" }] = await Promise.all([params, searchParams]);
   if (!catalogCategories.includes(category as (typeof catalogCategories)[number])) {
     return <main className="content-page"><h1>Category not found</h1><Link href="/">Back home</Link></main>;
   }
-  const shows = await getCatalogShows(
-    new URLSearchParams({ city, category }).toString(),
-  );
+
+  let shows: CatalogShow[] = [];
+  let catalogError: string | null = null;
+  try {
+    shows = await getCatalogShows(new URLSearchParams({ city, category }).toString());
+  } catch (error) {
+    catalogError = catalogLoadErrorMessage(error);
+  }
+
   return (
     <main id="main-content" className="content-page">
       <header className="simple-header">
@@ -35,7 +56,13 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
         <p className="eyebrow dark-eyebrow">{city}</p>
         <h1>{names[category]}</h1>
         <p className="listing-intro">Published experiences in {city}</p>
-        {shows.length ? (
+        {catalogError ? (
+          <div className="empty-catalog" role="alert">
+            <h2>Couldn’t load {names[category]}</h2>
+            <p>{catalogError}</p>
+            <Link href="/">Back home</Link>
+          </div>
+        ) : shows.length ? (
           <div className="experience-grid">
             {shows.map((show) => (
               <article className="experience-card" key={show.id}>
@@ -47,7 +74,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   <h2><Link href={`/shows/${encodeURIComponent(show.id)}`}>{showTitle(show)}</Link></h2>
                   <p>{show.description ?? "See details and availability."}</p>
                   <div className="experience-foot">
-                    <span>{show.startingPrice !== undefined ? `From ${formatPrice(show.startingPrice)}` : "View experience"}</span>
+                    <span>{priceLabel(show)}</span>
                     <Link href={`/shows/${encodeURIComponent(show.id)}`}>View details ↗</Link>
                   </div>
                 </div>
