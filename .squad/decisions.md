@@ -7,6 +7,120 @@
 - **API implementation conventions:** Monetary values use integer paise; refresh tokens use server-side hashed rotation with short-lived JWT access tokens; Razorpay signatures/webhooks gate confirmation; notification failures are logged without rolling back confirmed bookings.
 - **Mobile API integration:** Expo uses the shared `/api/v1` contract, SecureStore token storage, one refresh retry, Razorpay-hosted payment UI, and the shared confirmed-ticket records.
 
+### 2026-12-07 — Coordinator: thin catalog UI — live-only (option A)
+
+- **From:** Coordinator (user-confirmed)
+- **Status:** accepted
+- **Date:** 2026-12-07
+
+#### Decision
+
+When the public catalog is thin, customer UI MUST prefer **live catalog truth** over Figma denseness:
+
+- **Home Upcoming side cards:** render live shows only; do **not** pad with static fake titles/links (e.g. Annapunna/Ramleela).
+- **Show-detail Elsewhere:** render related live shows only; do **not** pad with Figma static cards.
+
+Empty slots / shorter grids are acceptable. Decorative non-clickable chrome is out of scope (rejected option C for now).
+
+#### Why
+
+Aligns with P3 Home Elsewhere (already live-only), OpenSpec empty-without-error discovery semantics, and user confirmation of advisory plan option **A**.
+
+#### Out of scope
+
+OpenSpec must document API/discovery contracts only — not this UI padding policy (tracked here as a team decision).
+
+### 2026-12-07 — Basher: OpenSpec doc sync (advisory #1)
+
+- **From:** Basher (Platform Dev)
+- **Status:** accepted
+- **Date:** 2026-12-07
+- **Task:** Sync main OpenSpec specs to shipped P2/P3 catalog behavior (doc-only)
+
+#### Summary
+
+No active OpenSpec change existed (`openspec list` empty). Edited main specs directly; no product code changes.
+
+##### Updated
+
+- `openspec/specs/catalog-discovery/spec.md`
+  - Public list enrichment: `startingPricePaise` (min active ticket paise, null if none) + active `showtimes` (`startsAt`/`endsAt`, no nested `ticketTypes` on list)
+  - Discovery gate: `published` **and** `venue.active` (inactive venue → omit from list / not-found on detail)
+- `openspec/specs/admin-catalog/spec.md`
+  - Soft-deactivate via PATCH `active` on venue / showtime / ticket-type (prefer over hard DELETE; no admin DELETE routes for those resources)
+
+##### Explicitly out of scope
+
+UI padding / live-only Home policy — team decision only; not encoded in OpenSpec.
+
+#### Validation
+
+`openspec validate --specs` — 7 passed, 0 failed.
+
+### 2026-12-07 — Linus: Live-only catalog UI
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted
+- **Date:** 2026-12-07
+- **Task:** Option A — Live-only; remove static pads; prefer catalog truth
+
+#### Decisions
+
+##### No static show pads
+
+User chose **option A — Live-only**. Catalog surfaces must not invent titles or destinations.
+
+1. **Home Upcoming sides** (`apps/web/src/app/page.tsx`): Annapunna/Ramleela static side fill removed. Side slots render only when live catalog shows exist (`shows.slice(1, 3)`); empty grid cells are OK.
+2. **Show-detail Elsewhere** (`apps/web/src/app/shows/[showId]/page.tsx`): Figma static Elsewhere pad removed. Grid uses related live shows only (≤4); short or empty grid is OK (existing empty copy retained).
+
+Category marketing tiles and missing-*image* asset fallbacks for real shows are unchanged.
+
+#### Why
+
+Fake titles/links mislead users when the catalog has fewer than three/four shows. Prefer honest empty gaps over placeholder events.
+
+#### Verify
+
+`pnpm --filter @bobal/web typecheck` — passed.
+
+### 2026-12-07 — Danny: Live-only catalog UI review (APPROVE)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-07
+- **Author under review:** Linus
+- **Artifact:** Option A live-only catalog UI (`apps/web/src/app/page.tsx`, `apps/web/src/app/shows/[showId]/page.tsx`)
+- **On REJECT would revise:** Rusty (not applicable — APPROVE)
+- **Aligns with:** 2026-12-07 team decision — thin catalog UI live-only (option A)
+
+#### Verdict
+
+**APPROVE**
+
+#### Checklist (verified independently)
+
+| # | Requirement | Result |
+|---|-------------|--------|
+| 1 | Home Upcoming sides: live shows only; no static Annapunna/Ramleela fake titles/links; empty gaps OK | Pass — `sideShows = shows.slice(1, 3)`; missing slots render `aria-hidden` placeholders; no fake titles/hrefs |
+| 2 | Show-detail Elsewhere: related live shows only; no Figma static pad; short/empty OK | Pass — `elsewhereCards = relatedCards` (filter self, ≤4); empty copy when none; no Bakshi/Lagoon/Konark pad |
+| 3 | No redesign / admin scope creep | Pass — customer Home + show-detail only; layout/chrome retained; admin untouched |
+| 4 | Align with option A team decision | Pass — live catalog truth over Figma denseness; empty gaps acceptable |
+
+#### Verification
+
+- Read: `page.tsx`, `shows/[showId]/page.tsx`, inbox `linus-live-only-catalog-ui.md`, `.squad/decisions.md` option A entry
+- Grep: no remaining static show-title pads in `apps/web/src` (Konark only as city name in chrome)
+- `pnpm --filter @bobal/web typecheck`: **exit 0**
+
+#### Decision on Linus inbox
+
+**Accept** — merge Linus’s live-only note into `decisions.md` (Scribe). Supersedes prior P3 Home advisory that sides may pad with Annapunna/Ramleela and show-detail Elsewhere may pad with Figma static cards.
+
+#### Advisories (non-blocking)
+
+- Home side cards still use `/figma/upcoming-annapunna.png` / `upcoming-ramleela.png` as **missing-image** fallbacks for real live shows — asset paths only, not fake titles/links; OK under option A / Linus note.
+- Prior Danny P3 advisory (show-detail static pad) is closed by this change.
+
 ### 2026-12-06 — Basher: P3 catalog list payload enrichment
 
 - **From:** Basher (Platform Dev)

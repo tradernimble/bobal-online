@@ -24,11 +24,6 @@ const categoryCards: Record<Category, { title: string; blurb: string; image: str
   water: { title: "Water Activities", blurb: "Chilika dolphins, Puri sports, Gopalpur mornings.", image: "/figma/cat-water.png", shade: "bg-black/30", twoLine: true },
 };
 
-const sideFallbacks = [
-  { title: "Annapunna", image: "/figma/upcoming-annapunna.png" },
-  { title: "Ramleela", image: "/figma/upcoming-ramleela.png" },
-] as const;
-
 const elsewhereImageFallback = [
   "/figma/elsewhere-1.png",
   "/figma/elsewhere-2.png",
@@ -169,12 +164,16 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             </div>
           ) : (
             <div className="mt-[62px] grid grid-cols-[437fr_653fr_437fr] items-center gap-[36.5px] max-lg:grid-cols-1 max-lg:gap-6">
-              <UpcomingSide
-                title={sideShows[0] ? showTitle(sideShows[0]) : sideFallbacks[0].title}
-                image={sideShows[0] ? showMedia(sideShows[0], sideFallbacks[0].image) : sideFallbacks[0].image}
-                href={sideShows[0] ? `/shows/${encodeURIComponent(sideShows[0].id)}` : undefined}
-                subtitle={sideShows[0] ? formatShowDate(sideShows[0]) ?? "Book now" : "Coming Soon"}
-              />
+              {sideShows[0] ? (
+                <UpcomingSide
+                  title={showTitle(sideShows[0])}
+                  image={showMedia(sideShows[0], "/figma/upcoming-annapunna.png")}
+                  href={`/shows/${encodeURIComponent(sideShows[0].id)}`}
+                  subtitle={formatShowDate(sideShows[0]) ?? "Book now"}
+                />
+              ) : (
+                <div aria-hidden="true" />
+              )}
 
               <article className="relative h-[462px] rounded-bobal-card bg-bobal-teal text-white shadow-[0_0_6px_rgba(0,0,0,0.5)] max-lg:order-first max-md:h-auto max-md:pb-8">
                 <div className="absolute inset-y-0 left-0 w-[47.63%] overflow-hidden rounded-bobal-card max-md:relative max-md:h-[280px] max-md:w-full">
@@ -223,12 +222,16 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 </Link>
               </article>
 
-              <UpcomingSide
-                title={sideShows[1] ? showTitle(sideShows[1]) : sideFallbacks[1].title}
-                image={sideShows[1] ? showMedia(sideShows[1], sideFallbacks[1].image) : sideFallbacks[1].image}
-                href={sideShows[1] ? `/shows/${encodeURIComponent(sideShows[1].id)}` : undefined}
-                subtitle={sideShows[1] ? formatShowDate(sideShows[1]) ?? "Book now" : "Coming Soon"}
-              />
+              {sideShows[1] ? (
+                <UpcomingSide
+                  title={showTitle(sideShows[1])}
+                  image={showMedia(sideShows[1], "/figma/upcoming-ramleela.png")}
+                  href={`/shows/${encodeURIComponent(sideShows[1].id)}`}
+                  subtitle={formatShowDate(sideShows[1]) ?? "Book now"}
+                />
+              ) : (
+                <div aria-hidden="true" />
+              )}
             </div>
           )}
         </section>
@@ -322,26 +325,21 @@ function UpcomingSide({
 }: {
   title: string;
   image: string;
-  href?: string;
+  href: string;
   subtitle: string;
 }) {
-  const body = (
-    <article className="relative h-[402px] overflow-hidden rounded-bobal-card text-center text-white">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="absolute inset-0 size-full object-cover" src={image} alt="" />
-      <span className="absolute inset-0 bg-black/60" aria-hidden="true" />
-      <h3 className="absolute inset-x-0 top-[293px] m-0 font-poppins text-[36px] font-bold leading-[40px] tracking-normal text-white">{title}</h3>
-      <p className="absolute inset-x-0 top-[338px] m-0 font-poppins text-[20px] font-medium leading-[40px]">{subtitle}</p>
-    </article>
-  );
-
-  if (!href) return body;
   return (
     <Link
       href={href}
       className="block rounded-bobal-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
     >
-      {body}
+      <article className="relative h-[402px] overflow-hidden rounded-bobal-card text-center text-white">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="absolute inset-0 size-full object-cover" src={image} alt="" />
+        <span className="absolute inset-0 bg-black/60" aria-hidden="true" />
+        <h3 className="absolute inset-x-0 top-[293px] m-0 font-poppins text-[36px] font-bold leading-[40px] tracking-normal text-white">{title}</h3>
+        <p className="absolute inset-x-0 top-[338px] m-0 font-poppins text-[20px] font-medium leading-[40px]">{subtitle}</p>
+      </article>
     </Link>
   );
 }

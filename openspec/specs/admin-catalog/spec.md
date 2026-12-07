@@ -22,11 +22,26 @@ The system SHALL allow admins to create, update, publish, and unpublish venues a
 
 #### Scenario: Publish a theatre show
 - **WHEN** an admin publishes a complete theatre show for a city
-- **THEN** the show becomes visible in customer catalog discovery for that city and category
+- **THEN** the show becomes visible in customer catalog discovery for that city and category when its venue is active
 
 #### Scenario: Unpublish a show
 - **WHEN** an admin unpublishes a show
 - **THEN** the show is no longer listed for new customer discovery
+
+### Requirement: Soft-deactivate venue, showtime, and ticket type
+The system SHALL prefer soft-deactivation over hard deletion for venues, showtimes, and ticket types. Admins SHALL deactivate or reactivate these resources by PATCHing `active` to `false` or `true`. The system SHALL NOT expose admin hard DELETE routes for venue, showtime, or ticket-type resources. Soft-deactivating a venue MUST hide its published shows from public discovery until the venue is reactivated.
+
+#### Scenario: Deactivate a venue
+- **WHEN** an admin PATCHes a venue with `{ "active": false }`
+- **THEN** the venue is persisted inactive and its shows are omitted from public catalog list and detail
+
+#### Scenario: Reactivate a venue
+- **WHEN** an admin PATCHes a previously inactive venue with `{ "active": true }`
+- **THEN** the venue is active again and its published shows may appear in public discovery
+
+#### Scenario: Deactivate showtime or ticket type
+- **WHEN** an admin PATCHes a showtime or ticket type with `{ "active": false }`
+- **THEN** the resource is inactive for public catalog and publish completeness, and can later be reactivated with `{ "active": true }`
 
 ### Requirement: Manage showtimes and ticket types
 The system SHALL allow admins to define showtimes, ticket types with prices, inventory counts, platform fee, and GST configuration used at checkout.

@@ -19,42 +19,6 @@ interface ShowPageProps {
 const ctaClass =
   "inline-flex min-h-[61px] w-full items-center justify-center rounded-bobal border-0 bg-bobal-orange px-7 font-poppins text-xl font-bold text-white hover:bg-[#e4570c]";
 
-/** Figma `296:814` Elsewhere grid — used when catalog has fewer than four related shows. */
-const elsewhereFallback = [
-  {
-    id: "elsewhere-bakshi",
-    href: "/category/theatres",
-    title: "Bakshi Jagabandhu",
-    tag: "Theater",
-    blurb: "Folk cycle from Ganjam, staged in Cuttack",
-    image: "/figma/elsewhere-1.png",
-  },
-  {
-    id: "elsewhere-lagoon",
-    href: "/category/resorts",
-    title: "Lagoon rooms, Jaydev Vihar",
-    tag: "Stay",
-    blurb: "City resort after the show",
-    image: "/figma/elsewhere-2.png",
-  },
-  {
-    id: "elsewhere-konark",
-    href: "/category/eco-retreats",
-    title: "Konark Eco Retreat",
-    tag: "Eco-retreat",
-    blurb: "Ramchandi tents · 2 nights typical",
-    image: "/figma/elsewhere-3.png",
-  },
-  {
-    id: "elsewhere-theatres",
-    href: "/category/theatres",
-    title: "Theatres",
-    tag: "Activity",
-    blurb: "Odissi, jatra, and the night’s play",
-    image: "/figma/elsewhere-4.png",
-  },
-] as const;
-
 function formatClock(value: string) {
   return new Date(value).toLocaleTimeString("en-IN", {
     hour: "numeric",
@@ -129,11 +93,7 @@ export default async function ShowPage({ params }: ShowPageProps) {
       blurb: item.description ?? item.venue?.name ?? "Odisha",
       image: item.imageUrl ?? item.coverImageUrl ?? item.mediaUrl ?? "/figma/cat-theatres.png",
     }));
-  const elsewhereCards = relatedCards.length
-    ? relatedCards
-    : relatedError
-      ? []
-      : [...elsewhereFallback];
+  const elsewhereCards = relatedCards;
   const dateLabel = showDate
     ? new Date(showDate).toLocaleDateString("en-IN", {
         weekday: "long",
