@@ -2,11 +2,11 @@
 
 The APK file `bobal.apk` in this directory is the Bobal Android app for soft-launch distribution.
 
-**Status:** `bobal.apk` is **not committed to git** (GitHub rejects files over 100 MB). Build it locally (steps below) or host it on object storage / GitHub Releases, then place it at `apps/web/public/downloads/bobal.apk` for local/prod deploys. The path is gitignored via `*.apk`.
+**Status:** `bobal.apk` is **not committed to git** (GitHub rejects files over 100 MB; path is gitignored via `*.apk`). On every `main` deploy, GitHub Actions job `build-apk` runs `assembleDebug`, uploads the artifact, and the `deploy` job rsyncs it to `apps/web/public/downloads/bobal.apk` on the VPS before `next build`.
 
 ## Download link
 
-The web footer links to `/downloads/bobal.apk` — a stable path that never changes. Ensure the APK file is deployed beside this README on the web host.
+The web footer links to `/downloads/bobal.apk` — a stable path that never changes. After a successful Deploy workflow, that file is present on the web host.
 
 ## Prerequisites
 
