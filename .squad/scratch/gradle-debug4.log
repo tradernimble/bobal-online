@@ -1,0 +1,415 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :gradle-plugin:settings-plugin:checkKotlinGradlePluginConfigurationErrors
+> Task :gradle-plugin:shared:checkKotlinGradlePluginConfigurationErrors
+> Task :gradle-plugin:shared:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:shared:compileJava NO-SOURCE
+> Task :gradle-plugin:shared:processResources NO-SOURCE
+> Task :gradle-plugin:shared:classes UP-TO-DATE
+> Task :gradle-plugin:shared:jar UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:compileKotlin UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:settings-plugin:pluginDescriptors UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:processResources UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:classes UP-TO-DATE
+> Task :gradle-plugin:settings-plugin:jar UP-TO-DATE
+> Task :gradle-plugin:react-native-gradle-plugin:checkKotlinGradlePluginConfigurationErrors
+> Task :gradle-plugin:react-native-gradle-plugin:pluginDescriptors
+> Task :gradle-plugin:react-native-gradle-plugin:processResources
+> Task :gradle-plugin:react-native-gradle-plugin:compileKotlin
+> Task :gradle-plugin:react-native-gradle-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:react-native-gradle-plugin:classes
+> Task :gradle-plugin:react-native-gradle-plugin:jar
+
+> Configure project :expo-modules-core
+Checking the license for package NDK (Side by side) 26.1.10909125 in C:\Users\Sunil\AppData\Local\Android\Sdk\licenses
+License for package NDK (Side by side) 26.1.10909125 accepted.
+Preparing "Install NDK (Side by side) 26.1.10909125 v.26.1.10909125".
+"Install NDK (Side by side) 26.1.10909125 v.26.1.10909125" ready.
+Installing NDK (Side by side) 26.1.10909125 in C:\Users\Sunil\AppData\Local\Android\Sdk\ndk\26.1.10909125
+"Install NDK (Side by side) 26.1.10909125 v.26.1.10909125" complete.
+"Install NDK (Side by side) 26.1.10909125 v.26.1.10909125" finished.
+
+> Configure project :expo
+
+Using expo modules
+  - [32mexpo-asset[0m (11.0.5)
+  - [32mexpo-constants[0m (17.0.8)
+  - [32mexpo-file-system[0m (18.0.12)
+  - [32mexpo-font[0m (13.0.4)
+  - [32mexpo-keep-awake[0m (14.0.3)
+  - [32mexpo-modules-core[0m (2.2.3)
+  - [32mexpo-secure-store[0m (13.0.2)
+
+Checking the license for package Android SDK Build-Tools 35 in C:\Users\Sunil\AppData\Local\Android\Sdk\licenses
+License for package Android SDK Build-Tools 35 accepted.
+Preparing "Install Android SDK Build-Tools 35 v.35.0.0".
+"Install Android SDK Build-Tools 35 v.35.0.0" ready.
+Installing Android SDK Build-Tools 35 in C:\Users\Sunil\AppData\Local\Android\Sdk\build-tools\35.0.0
+"Install Android SDK Build-Tools 35 v.35.0.0" complete.
+"Install Android SDK Build-Tools 35 v.35.0.0" finished.
+Checking the license for package Android SDK Platform 35 in C:\Users\Sunil\AppData\Local\Android\Sdk\licenses
+License for package Android SDK Platform 35 accepted.
+Preparing "Install Android SDK Platform 35 (revision 2)".
+"Install Android SDK Platform 35 (revision 2)" ready.
+Installing Android SDK Platform 35 in C:\Users\Sunil\AppData\Local\Android\Sdk\platforms\android-35
+"Install Android SDK Platform 35 (revision 2)" complete.
+"Install Android SDK Platform 35 (revision 2)" finished.
+
+> Task :app:generateAutolinkingPackageList
+> Task :app:generateCodegenSchemaFromJavaScript SKIPPED
+> Task :app:generateCodegenArtifactsFromSchema SKIPPED
+> Task :app:preBuild
+> Task :app:preDebugBuild
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:generateDebugBuildConfig
+> Task :expo:generateExpoModulesPackageListTask
+> Task :expo:preBuild
+> Task :expo:preDebugBuild
+> Task :expo-asset:preBuild UP-TO-DATE
+> Task :expo-asset:preDebugBuild UP-TO-DATE
+> Task :expo:writeDebugAarMetadata
+> Task :expo-asset:writeDebugAarMetadata
+
+> Task :expo-constants:createExpoConfig
+
+The NODE_ENV environment variable is required but was not specified. Ensure the project is bundled with Expo CLI or NODE_ENV is set.
+Proceeding without mode-specific .env
+> Task :expo-constants:preBuild
+> Task :expo-constants:preDebugBuild
+> Task :expo-file-system:preBuild UP-TO-DATE
+> Task :expo-file-system:preDebugBuild UP-TO-DATE
+> Task :expo-constants:writeDebugAarMetadata
+> Task :expo-font:preBuild UP-TO-DATE
+> Task :expo-font:preDebugBuild UP-TO-DATE
+> Task :expo-file-system:writeDebugAarMetadata
+> Task :expo-keep-awake:preBuild UP-TO-DATE
+> Task :expo-keep-awake:preDebugBuild UP-TO-DATE
+> Task :expo-font:writeDebugAarMetadata
+> Task :expo-modules-core:preBuild UP-TO-DATE
+> Task :expo-modules-core:preDebugBuild UP-TO-DATE
+> Task :expo-keep-awake:writeDebugAarMetadata
+> Task :expo-secure-store:preBuild UP-TO-DATE
+> Task :expo-secure-store:preDebugBuild UP-TO-DATE
+> Task :expo-modules-core:writeDebugAarMetadata
+> Task :react-native-razorpay:preBuild UP-TO-DATE
+> Task :react-native-razorpay:preDebugBuild UP-TO-DATE
+> Task :expo-secure-store:writeDebugAarMetadata
+> Task :react-native-razorpay:writeDebugAarMetadata
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :expo:generateDebugResValues
+> Task :expo:generateDebugResources
+> Task :expo:packageDebugResources
+> Task :expo-asset:generateDebugResValues
+> Task :expo-asset:generateDebugResources
+> Task :expo-asset:packageDebugResources
+> Task :expo-constants:generateDebugResValues
+> Task :expo-constants:generateDebugResources
+> Task :expo-constants:packageDebugResources
+> Task :expo-file-system:generateDebugResValues
+> Task :expo-file-system:generateDebugResources
+> Task :expo-file-system:packageDebugResources
+> Task :expo-font:generateDebugResValues
+> Task :expo-font:generateDebugResources
+> Task :expo-font:packageDebugResources
+> Task :expo-keep-awake:generateDebugResValues
+> Task :expo-keep-awake:generateDebugResources
+> Task :expo-keep-awake:packageDebugResources
+> Task :expo-modules-core:generateDebugResValues
+> Task :expo-modules-core:generateDebugResources
+> Task :expo-modules-core:packageDebugResources
+> Task :expo-secure-store:generateDebugResValues
+> Task :expo-secure-store:generateDebugResources
+> Task :expo-secure-store:packageDebugResources
+> Task :react-native-razorpay:generateDebugResValues
+> Task :react-native-razorpay:generateDebugResources
+> Task :react-native-razorpay:packageDebugResources
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :expo:extractDeepLinksDebug
+> Task :expo-asset:extractDeepLinksDebug
+> Task :expo-constants:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :expo-file-system:extractDeepLinksDebug
+> Task :expo-font:extractDeepLinksDebug
+> Task :expo:processDebugManifest
+> Task :expo-asset:processDebugManifest
+
+> Task :expo-file-system:processDebugManifest
+D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-file-system@18.0.12_ex_3b7e91c729a630108e32d8fd581014d1\node_modules\expo-file-system\android\src\main\AndroidManifest.xml:6:9-8:20 Warning:
+	provider#expo.modules.filesystem.FileSystemFileProvider@android:authorities was tagged at AndroidManifest.xml:6 to replace other declarations but no other declaration present
+
+> Task :expo-constants:processDebugManifest
+> Task :expo-keep-awake:extractDeepLinksDebug
+> Task :expo-modules-core:extractDeepLinksDebug
+> Task :expo-font:processDebugManifest
+> Task :expo-secure-store:extractDeepLinksDebug
+> Task :expo-keep-awake:processDebugManifest
+> Task :react-native-razorpay:extractDeepLinksDebug
+> Task :expo-secure-store:processDebugManifest
+
+> Task :expo-modules-core:processDebugManifest
+D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-modules-core@2.2.3\node_modules\expo-modules-core\android\src\main\AndroidManifest.xml:8:9-11:45 Warning:
+	meta-data#com.facebook.soloader.enabled@android:value was tagged at AndroidManifest.xml:8 to replace other declarations but no other declaration present
+
+> Task :react-native-razorpay:processDebugManifest
+package="com.razorpay.rn" found in source AndroidManifest.xml: D:\Projects\Nimble Tech\bobal\apps\mobile\node_modules\react-native-razorpay\android\src\main\AndroidManifest.xml.
+Setting the namespace via the package attribute in the source AndroidManifest.xml is no longer supported, and the value is ignored.
+Recommendation: remove package="com.razorpay.rn" from the source AndroidManifest.xml: D:\Projects\Nimble Tech\bobal\apps\mobile\node_modules\react-native-razorpay\android\src\main\AndroidManifest.xml.
+
+> Task :app:mergeDebugResources
+> Task :expo:compileDebugLibraryResources
+
+> Task :app:processDebugMainManifest
+D:\Projects\Nimble Tech\bobal\apps\mobile\android\app\src\debug\AndroidManifest.xml:6:5-162 Warning:
+	application@android:usesCleartextTraffic was tagged at AndroidManifest.xml:6 to replace other declarations but no other declaration present
+D:\Projects\Nimble Tech\bobal\apps\mobile\android\app\src\debug\AndroidManifest.xml Warning:
+	provider#expo.modules.filesystem.FileSystemFileProvider@android:authorities was tagged at AndroidManifest.xml:0 to replace other declarations but no other declaration present
+
+> Task :app:processDebugManifest
+> Task :expo-asset:compileDebugLibraryResources
+> Task :expo:parseDebugLocalResources
+> Task :app:processDebugManifestForPackage
+> Task :expo-constants:compileDebugLibraryResources
+> Task :expo-constants:parseDebugLocalResources
+> Task :expo-asset:parseDebugLocalResources
+> Task :expo-file-system:compileDebugLibraryResources
+> Task :expo-font:compileDebugLibraryResources
+> Task :expo:generateDebugRFile
+> Task :expo-file-system:parseDebugLocalResources
+> Task :expo-keep-awake:compileDebugLibraryResources
+> Task :expo-font:parseDebugLocalResources
+> Task :expo-asset:generateDebugRFile
+> Task :expo-constants:generateDebugRFile
+> Task :expo-keep-awake:parseDebugLocalResources
+> Task :expo-file-system:generateDebugRFile
+> Task :expo-modules-core:compileDebugLibraryResources
+> Task :expo-font:generateDebugRFile
+> Task :expo-modules-core:parseDebugLocalResources
+> Task :expo-secure-store:compileDebugLibraryResources
+> Task :expo-keep-awake:generateDebugRFile
+> Task :expo-secure-store:parseDebugLocalResources
+> Task :react-native-razorpay:compileDebugLibraryResources
+> Task :expo:checkKotlinGradlePluginConfigurationErrors
+> Task :react-native-razorpay:parseDebugLocalResources
+> Task :expo:generateDebugBuildConfig
+> Task :expo-modules-core:generateDebugRFile
+> Task :expo-asset:checkKotlinGradlePluginConfigurationErrors
+> Task :expo-secure-store:generateDebugRFile
+> Task :expo-asset:generateDebugBuildConfig
+> Task :expo-modules-core:checkKotlinGradlePluginConfigurationErrors
+> Task :expo-modules-core:generateDebugBuildConfig
+> Task :react-native-razorpay:generateDebugRFile
+> Task :expo-modules-core:compileDebugKotlin
+> Task :expo-constants:checkKotlinGradlePluginConfigurationErrors
+> Task :expo-modules-core:javaPreCompileDebug
+> Task :expo-asset:javaPreCompileDebug
+> Task :expo-constants:generateDebugBuildConfig
+> Task :expo-constants:javaPreCompileDebug
+> Task :expo-file-system:checkKotlinGradlePluginConfigurationErrors
+> Task :expo-file-system:generateDebugBuildConfig
+> Task :expo-font:checkKotlinGradlePluginConfigurationErrors
+> Task :expo-file-system:javaPreCompileDebug
+> Task :expo-font:generateDebugBuildConfig
+> Task :expo-keep-awake:checkKotlinGradlePluginConfigurationErrors
+> Task :expo-font:javaPreCompileDebug
+> Task :expo-keep-awake:generateDebugBuildConfig
+> Task :expo-secure-store:checkKotlinGradlePluginConfigurationErrors
+> Task :expo-keep-awake:javaPreCompileDebug
+> Task :expo-secure-store:generateDebugBuildConfig
+> Task :expo-secure-store:javaPreCompileDebug
+> Task :expo:javaPreCompileDebug
+> Task :react-native-razorpay:generateDebugBuildConfig
+> Task :react-native-razorpay:javaPreCompileDebug
+> Task :app:javaPreCompileDebug
+> Task :app:processDebugResources
+
+> Task :react-native-razorpay:compileDebugJavaWithJavac
+Note: D:\Projects\Nimble Tech\bobal\apps\mobile\node_modules\react-native-razorpay\android\src\oldarch\java\com\razorpay\rn\RazorpayModule.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :react-native-razorpay:bundleLibCompileToJarDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :expo:mergeDebugShaders
+> Task :expo:compileDebugShaders NO-SOURCE
+> Task :expo:generateDebugAssets UP-TO-DATE
+> Task :expo:packageDebugAssets
+> Task :expo-asset:mergeDebugShaders
+> Task :expo-asset:compileDebugShaders NO-SOURCE
+> Task :expo-asset:generateDebugAssets UP-TO-DATE
+> Task :expo-asset:packageDebugAssets
+> Task :expo-constants:mergeDebugShaders
+> Task :expo-constants:compileDebugShaders NO-SOURCE
+> Task :expo-constants:generateDebugAssets UP-TO-DATE
+> Task :expo-constants:packageDebugAssets
+> Task :expo-file-system:mergeDebugShaders
+> Task :expo-file-system:compileDebugShaders NO-SOURCE
+> Task :expo-file-system:generateDebugAssets UP-TO-DATE
+> Task :expo-file-system:packageDebugAssets
+> Task :expo-font:mergeDebugShaders
+> Task :expo-font:compileDebugShaders NO-SOURCE
+> Task :expo-font:generateDebugAssets UP-TO-DATE
+> Task :expo-font:packageDebugAssets
+> Task :expo-keep-awake:mergeDebugShaders
+> Task :expo-keep-awake:compileDebugShaders NO-SOURCE
+> Task :expo-keep-awake:generateDebugAssets UP-TO-DATE
+> Task :expo-keep-awake:packageDebugAssets
+> Task :expo-modules-core:mergeDebugShaders
+> Task :expo-modules-core:compileDebugShaders NO-SOURCE
+> Task :expo-modules-core:generateDebugAssets UP-TO-DATE
+> Task :expo-modules-core:packageDebugAssets
+> Task :expo-secure-store:mergeDebugShaders
+> Task :expo-secure-store:compileDebugShaders NO-SOURCE
+> Task :expo-secure-store:generateDebugAssets UP-TO-DATE
+> Task :expo-secure-store:packageDebugAssets
+> Task :react-native-razorpay:mergeDebugShaders
+> Task :react-native-razorpay:compileDebugShaders NO-SOURCE
+> Task :react-native-razorpay:generateDebugAssets UP-TO-DATE
+> Task :react-native-razorpay:packageDebugAssets
+> Task :app:mergeDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:compressDebugAssets
+> Task :react-native-razorpay:processDebugJavaRes NO-SOURCE
+> Task :react-native-razorpay:bundleLibRuntimeToJarDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :expo:mergeDebugJniLibFolders
+> Task :react-native-razorpay:bundleLibRuntimeToDirDebug
+> Task :expo:mergeDebugNativeLibs NO-SOURCE
+> Task :expo:copyDebugJniLibsProjectOnly
+> Task :expo-asset:mergeDebugJniLibFolders
+> Task :expo-asset:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-asset:copyDebugJniLibsProjectOnly
+> Task :expo-constants:mergeDebugJniLibFolders
+> Task :expo-constants:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-constants:copyDebugJniLibsProjectOnly
+> Task :expo-file-system:mergeDebugJniLibFolders
+> Task :expo-file-system:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-file-system:copyDebugJniLibsProjectOnly
+> Task :expo-font:mergeDebugJniLibFolders
+> Task :expo-font:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-font:copyDebugJniLibsProjectOnly
+> Task :expo-keep-awake:mergeDebugJniLibFolders
+> Task :expo-keep-awake:mergeDebugNativeLibs NO-SOURCE
+> Task :expo-keep-awake:copyDebugJniLibsProjectOnly
+
+> Task :expo-modules-core:configureCMakeDebug[arm64-v8a]
+Checking the license for package CMake 3.22.1 in C:\Users\Sunil\AppData\Local\Android\Sdk\licenses
+License for package CMake 3.22.1 accepted.
+Preparing "Install CMake 3.22.1 v.3.22.1".
+
+> Task :app:checkDebugDuplicateClasses
+
+> Task :expo-modules-core:configureCMakeDebug[arm64-v8a]
+"Install CMake 3.22.1 v.3.22.1" ready.
+Installing CMake 3.22.1 in C:\Users\Sunil\AppData\Local\Android\Sdk\cmake\3.22.1
+"Install CMake 3.22.1 v.3.22.1" complete.
+"Install CMake 3.22.1 v.3.22.1" finished.
+
+> Task :app:mergeExtDexDebug
+> Task :expo-modules-core:buildCMakeDebug[arm64-v8a]
+C/C++: Hard link from 'C:\Users\Sunil\.gradle\caches\8.10.2\transforms\380020bc4ae98bb0118161d36add3474\transformed\react-android-0.76.9-debug\prefab\modules\reactnative\libs\android.arm64-v8a\libreactnative.so' to 'D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-modules-core@2.2.3\node_modules\expo-modules-core\android\build\intermediates\cxx\Debug\4he551ys\obj\arm64-v8a\libreactnative.so' failed. Doing a slower copy instead.
+C/C++: Hard link from 'C:\Users\Sunil\.gradle\caches\8.10.2\transforms\380020bc4ae98bb0118161d36add3474\transformed\react-android-0.76.9-debug\prefab\modules\reactnative\libs\android.arm64-v8a\libreactnative.so' to 'D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-modules-core@2.2.3\node_modules\expo-modules-core\android\build\intermediates\cxx\Debug\4he551ys\obj\arm64-v8a\libreactnative.so' failed. Doing a slower copy instead.
+
+> Task :expo-modules-core:compileDebugJavaWithJavac
+> Task :expo-modules-core:processDebugJavaRes
+> Task :expo-modules-core:bundleLibRuntimeToJarDebug
+> Task :expo-modules-core:bundleLibCompileToJarDebug
+> Task :expo-modules-core:bundleLibRuntimeToDirDebug
+> Task :expo-modules-core:configureCMakeDebug[armeabi-v7a]
+> Task :expo-keep-awake:compileDebugKotlin
+> Task :expo-keep-awake:compileDebugJavaWithJavac
+> Task :expo-asset:compileDebugKotlin
+> Task :expo-keep-awake:bundleLibCompileToJarDebug
+> Task :expo-constants:compileDebugKotlin
+> Task :expo-asset:compileDebugJavaWithJavac
+> Task :expo-font:compileDebugKotlin
+> Task :expo-asset:bundleLibCompileToJarDebug
+
+> Task :expo-secure-store:compileDebugKotlin
+w: file:///D:/Projects/Nimble%20Tech/bobal/node_modules/.pnpm/expo-secure-store@13.0.2_ex_2e3ad3f454fb00c9d7febe21f35f5b8e/node_modules/expo-secure-store/android/src/main/java/expo/modules/securestore/SecureStoreModule.kt:5:27 'PreferenceManager' is deprecated. Deprecated in Java
+w: file:///D:/Projects/Nimble%20Tech/bobal/node_modules/.pnpm/expo-secure-store@13.0.2_ex_2e3ad3f454fb00c9d7febe21f35f5b8e/node_modules/expo-secure-store/android/src/main/java/expo/modules/securestore/SecureStoreModule.kt:110:9 Variable 'legacyReadFailedWarning' is never used
+w: file:///D:/Projects/Nimble%20Tech/bobal/node_modules/.pnpm/expo-secure-store@13.0.2_ex_2e3ad3f454fb00c9d7febe21f35f5b8e/node_modules/expo-secure-store/android/src/main/java/expo/modules/securestore/SecureStoreModule.kt:247:23 'PreferenceManager' is deprecated. Deprecated in Java
+w: file:///D:/Projects/Nimble%20Tech/bobal/node_modules/.pnpm/expo-secure-store@13.0.2_ex_2e3ad3f454fb00c9d7febe21f35f5b8e/node_modules/expo-secure-store/android/src/main/java/expo/modules/securestore/SecureStoreModule.kt:247:41 'getDefaultSharedPreferences(Context!): SharedPreferences!' is deprecated. Deprecated in Java
+
+> Task :expo-file-system:compileDebugKotlin
+> Task :expo-constants:compileDebugJavaWithJavac
+> Task :expo-constants:bundleLibCompileToJarDebug
+> Task :expo-font:compileDebugJavaWithJavac
+> Task :expo-file-system:compileDebugJavaWithJavac
+> Task :expo-file-system:bundleLibCompileToJarDebug
+> Task :expo-font:bundleLibCompileToJarDebug
+> Task :expo-secure-store:compileDebugJavaWithJavac
+> Task :expo-secure-store:bundleLibCompileToJarDebug
+> Task :expo-secure-store:bundleLibRuntimeToJarDebug
+> Task :expo-constants:bundleLibRuntimeToJarDebug
+> Task :expo-font:bundleLibRuntimeToJarDebug
+> Task :expo-asset:bundleLibRuntimeToJarDebug
+> Task :expo-asset:processDebugJavaRes
+> Task :expo-keep-awake:bundleLibRuntimeToJarDebug
+> Task :expo-file-system:bundleLibRuntimeToJarDebug
+> Task :expo-constants:processDebugJavaRes
+> Task :expo-file-system:processDebugJavaRes
+> Task :expo-font:processDebugJavaRes
+> Task :expo-keep-awake:processDebugJavaRes
+> Task :expo-secure-store:processDebugJavaRes
+> Task :expo-font:bundleLibRuntimeToDirDebug
+> Task :expo-constants:bundleLibRuntimeToDirDebug
+> Task :expo-asset:bundleLibRuntimeToDirDebug
+> Task :expo-keep-awake:bundleLibRuntimeToDirDebug
+> Task :expo-secure-store:bundleLibRuntimeToDirDebug
+> Task :expo-file-system:bundleLibRuntimeToDirDebug
+
+> Task :expo:compileDebugKotlin
+w: file:///D:/Projects/Nimble%20Tech/bobal/node_modules/.pnpm/expo@52.0.49_@babel+core@7._198d51b0acc0e3cca6a7ebae545e0daf/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt:163:34 'constructor ReactDelegate(Activity!, ReactNativeHost!, String?, Bundle?)' is deprecated. Deprecated in Java
+w: file:///D:/Projects/Nimble%20Tech/bobal/node_modules/.pnpm/expo@52.0.49_@babel+core@7._198d51b0acc0e3cca6a7ebae545e0daf/node_modules/expo/android/src/main/java/expo/modules/fetch/NativeResponse.kt:40:16 This declaration overrides deprecated member but not marked as deprecated itself. Please add @Deprecated annotation or suppress. See https://youtrack.jetbrains.com/issue/KT-47902 for details
+w: file:///D:/Projects/Nimble%20Tech/bobal/node_modules/.pnpm/expo@52.0.49_@babel+core@7._198d51b0acc0e3cca6a7ebae545e0daf/node_modules/expo/android/src/main/java/expo/modules/fetch/NativeResponse.kt:42:11 'deallocate(): Unit' is deprecated. Use sharedObjectDidRelease() instead.
+
+> Task :expo-modules-core:buildCMakeDebug[armeabi-v7a]
+C/C++: Hard link from 'C:\Users\Sunil\.gradle\caches\8.10.2\transforms\380020bc4ae98bb0118161d36add3474\transformed\react-android-0.76.9-debug\prefab\modules\reactnative\libs\android.armeabi-v7a\libreactnative.so' to 'D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-modules-core@2.2.3\node_modules\expo-modules-core\android\build\intermediates\cxx\Debug\4he551ys\obj\armeabi-v7a\libreactnative.so' failed. Doing a slower copy instead.
+C/C++: Hard link from 'C:\Users\Sunil\.gradle\caches\8.10.2\transforms\380020bc4ae98bb0118161d36add3474\transformed\react-android-0.76.9-debug\prefab\modules\reactnative\libs\android.armeabi-v7a\libreactnative.so' to 'D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-modules-core@2.2.3\node_modules\expo-modules-core\android\build\intermediates\cxx\Debug\4he551ys\obj\armeabi-v7a\libreactnative.so' failed. Doing a slower copy instead.
+
+> Task :expo:compileDebugJavaWithJavac
+> Task :expo:processDebugJavaRes
+> Task :expo:bundleLibCompileToJarDebug
+> Task :expo:bundleLibRuntimeToDirDebug
+> Task :expo:bundleLibRuntimeToJarDebug
+> Task :expo-modules-core:configureCMakeDebug[x86]
+> Task :app:compileDebugKotlin
+> Task :expo-modules-core:buildCMakeDebug[x86]
+C/C++: Hard link from 'C:\Users\Sunil\.gradle\caches\8.10.2\transforms\380020bc4ae98bb0118161d36add3474\transformed\react-android-0.76.9-debug\prefab\modules\reactnative\libs\android.x86\libreactnative.so' to 'D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-modules-core@2.2.3\node_modules\expo-modules-core\android\build\intermediates\cxx\Debug\4he551ys\obj\x86\libreactnative.so' failed. Doing a slower copy instead.
+C/C++: Hard link from 'C:\Users\Sunil\.gradle\caches\8.10.2\transforms\380020bc4ae98bb0118161d36add3474\transformed\react-android-0.76.9-debug\prefab\modules\reactnative\libs\android.x86\libreactnative.so' to 'D:\Projects\Nimble Tech\bobal\node_modules\.pnpm\expo-modules-core@2.2.3\node_modules\expo-modules-core\android\build\intermediates\cxx\Debug\4he551ys\obj\x86\libreactnative.so' failed. Doing a slower copy instead.
+
+> Task :app:compileDebugJavaWithJavac
+D:\Projects\Nimble Tech\bobal\apps\mobile\android\app\build\generated\autolinking\src\main\java\com\facebook\react\PackageList.java:14: error: cannot find symbol
+import expo.core.ExpoModulesPackage;
+                ^
+  symbol:   class ExpoModulesPackage
+  location: package expo.core
+D:\Projects\Nimble Tech\bobal\apps\mobile\android\app\build\generated\autolinking\src\main\java\com\facebook\react\PackageList.java:62: error: cannot find symbol
+      new ExpoModulesPackage(),
+          ^
+  symbol:   class ExpoModulesPackage
+  location: class PackageList
+
+2 errors
+> Task :app:compileDebugJavaWithJavac FAILED
+
+236 actionable tasks: 230 executed, 6 up-to-date
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugJavaWithJavac'.
+> Compilation failed; see the compiler error output for details.
+
+* Try:
+> Run with --info option to get more log output.
+> Run with --scan to get full insights.
+
+BUILD FAILED in 24m 32s

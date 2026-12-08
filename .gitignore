@@ -22,3 +22,7 @@ coverage
 pnpm-debug.log
 apps/api/uploads/*
 !apps/api/uploads/.gitkeep
+
+# Android APK builds (exceed GitHub 100MB limit; keep locally / host externally)
+*.apk
+apps/web/public/downloads/*.apk

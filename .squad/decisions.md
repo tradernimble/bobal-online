@@ -6,6 +6,294 @@
 - **Web brand tokens:** Web UI uses canonical teal (`#014142`), orange (`#fb620f`), yellow, cream, and ink tokens from `@bobal/shared/brand.css`, with short compatibility aliases (`--teal` / `--orange`) retained. Tailwind `@theme` in `apps/web` maps the same tokens for customer UI utilities. (2026-12-05: Linus proposed Figma alignment from prior `#012626` / `#f07842`; Danny accepted.)
 - **API implementation conventions:** Monetary values use integer paise; refresh tokens use server-side hashed rotation with short-lived JWT access tokens; Razorpay signatures/webhooks gate confirmation; notification failures are logged without rolling back confirmed bookings.
 - **Mobile API integration:** Expo uses the shared `/api/v1` contract, SecureStore token storage, one refresh retry, Razorpay-hosted payment UI, and the shared confirmed-ticket records.
+- **APK soft-launch hosting:** Android APK lives at `apps/web/public/downloads/bobal.apk` (in-repo static). Customer footer links trigger a direct download (`/downloads/bobal.apk` + `download`). APK-only for v1 — no Play Store dual-link. Version/checksum in footer deferred. (2026-12-07: user-confirmed; supersedes CDN/`NEXT_PUBLIC_ANDROID_APK_URL` preference in the recorded plan.)
+- **APK soft-launch artifact:** Real debug APK delivered at `apps/web/public/downloads/bobal.apk` (`com.bobal.app`, `assembleDebug`, ~119.6 MiB; SHA256 `0CE3BC7907BED3C6DD3F44154D1CD060819802915C72C340B05E81FD858B67A8`). Rebuild needs JDK 17 + Android SDK; set non-localhost `EXPO_PUBLIC_API_URL` before distributed installs. (2026-12-07: Basher.)
+
+### 2026-12-07 — Basher: Android APK soft-launch build
+
+- **From:** Basher (Platform Dev)
+- **Status:** accepted
+- **Date:** 2026-12-07
+- **Task:** Produce `apps/web/public/downloads/bobal.apk` for web footer soft-launch link
+
+#### Outcome
+
+**Real debug APK delivered.**
+
+| Item | Value |
+|------|--------|
+| Path | `apps/web/public/downloads/bobal.apk` |
+| Public URL | `/downloads/bobal.apk` |
+| Size | 125,440,128 bytes (~119.6 MiB) |
+| SHA256 | `0CE3BC7907BED3C6DD3F44154D1CD060819802915C72C340B05E81FD858B67A8` |
+| Package | `com.bobal.app` |
+| Variant | debug (`assembleDebug`) |
+
+#### What was found in `apps/mobile`
+
+- Expo SDK ~52 / RN 0.76.9; no `eas.json`
+- No pre-existing `android/` until `npx expo prebuild --platform android` (earlier in session)
+- Root `.env`: `EXPO_PUBLIC_API_URL=http://localhost:3001/api/v1` (local; no mobile `.env`)
+- Added `android.package = com.bobal.app` in `app.json`
+- Project `react-native.config.js` overrides Expo autolink `packageImportPath` → `import expo.modules.ExpoModulesPackage`
+
+#### Build approach used
+
+1. `npx expo prebuild --platform android` (native project generated earlier)
+2. Exclusive local Gradle: `cd apps/mobile/android && .\gradlew.bat assembleDebug --no-daemon`
+3. Env for successful run: `JAVA_HOME=C:\Program Files\jdk-17`, `ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk`
+4. Copy: `app\build\outputs\apk\debug\app-debug.apk` → `apps/web\public\downloads\bobal.apk`
+5. Log: `.squad/scratch/gradle-debug6.log` — **BUILD SUCCESSFUL in 5m 20s**
+
+#### Commands (reproduce)
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\jdk-17'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:PATH"
+# Optional if PackageList wrong-import recurs: $env:EXPO_USE_COMMUNITY_AUTOLINKING = '1'
+cd "D:\Projects\Nimble Tech\bobal\apps\mobile"
+# only if android/ missing:
+# npx expo prebuild --platform android
+cd android
+.\gradlew.bat assembleDebug --no-daemon
+Copy-Item "app\build\outputs\apk\debug\app-debug.apk" "..\..\web\public\downloads\bobal.apk" -Force
+```
+
+#### Env vars needed
+
+| Var | Required | Notes |
+|-----|----------|--------|
+| `JAVA_HOME` | Yes | JDK **17+** (system default JDK 8 fails Gradle 8.10) |
+| `ANDROID_HOME` / `ANDROID_SDK_ROOT` | Yes | e.g. `%LOCALAPPDATA%\Android\Sdk` |
+| `EXPO_PUBLIC_API_URL` | For distributed APK | Currently localhost in root `.env` — set production/staging before soft-launch installers |
+| `EXPO_USE_COMMUNITY_AUTOLINKING` | Optional | `1` helps when Expo autolink emits `expo.core.ExpoModulesPackage` |
+
+#### User must do if APK missing later
+
+1. Ensure JDK 17 + Android SDK env as above
+2. Rebuild with commands above
+3. Re-copy to `apps/web/public/downloads/bobal.apk`
+4. Point `EXPO_PUBLIC_API_URL` at the real API before shipping installs
+
+#### Explicit non-actions
+
+- No EAS cloud publish
+- No Play Store
+- No `apps/web/src/` changes (Linus owns UI footer wiring)
+- No secrets/keystores committed (debug APK only)
+
+#### Blockers cleared this session
+
+- JDK 8 via stale `JAVA_HOME` → use JDK 17
+- Missing `android.package` → set `com.bobal.app`
+- Wrong `ExpoModulesPackage` import (`expo.core` vs `expo.modules`) → project `react-native.config.js` override
+
+### 2026-12-07 — Danny: APK footer link — review (APPROVE)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-07
+- **Author under review:** Linus (Frontend Dev)
+- **Artifact:** APK download link in web footer (soft-launch)
+- **On REJECT would revise:** N/A — APPROVE
+- **Aligns with:** 2026-12-07 APK hosting decision (static `/downloads/bobal.apk`)
+
+#### Verdict
+
+**APPROVE.** Linus’s slice meets all stated requirements and recorded decisions. Additive APK-only download links are present in `SiteFooter` and the category inline footer; no Play Store link; no redesign; no unrelated scope. Pre-existing `qrcode` typecheck failure is unrelated and untouched.
+
+#### Checklist vs requirements
+
+| # | Requirement / decision | Result | Evidence |
+|---|------------------------|--------|----------|
+| 1 | Footer link downloads APK from `/downloads/bobal.apk` with `download` | PASS | `site-chrome.tsx` `SiteFooter`: `<a className={footerLinkClass} href="/downloads/bobal.apk" download>` |
+| 2 | APK-only — no Play Store link | PASS | Repo search under `apps/web/src` finds only the two APK download anchors; no `play.google` / Play Store references |
+| 3 | Additive only — no footer redesign | PASS | Diff is +3 lines in Book Events column + one `<a>` appended in category footer; columns/layout/styles unchanged |
+| 4 | Category page inline footer in same slice | PASS | `category/[category]/page.tsx` footer includes same `/downloads/bobal.apk` link |
+| 5 | Reuse existing footer styles / brand tokens (teal, yellow hover) | PASS | `SiteFooter` uses existing `footerLinkClass` (`hover:text-[#ffc000]`) inside `bg-bobal-teal` footer |
+| 6 | Version/checksum in footer not required for v1 | PASS | Neither present (correct deferral) |
+| D1 | Hosting decision: static path `/downloads/bobal.apk`, direct download, public soft-launch | PASS | Href matches decision; link rendered unconditionally |
+| D2 | No new type errors from this change | PASS | `ticket-qr.tsx` / `qrcode` unchanged (0-line diff); only claimed typecheck failure is pre-existing |
+
+#### Verification steps run
+
+1. Read inbox decisions: `danny-apk-hosting-decision.md`, `linus-apk-footer-link.md`.
+2. Independently read `apps/web/src/components/site-chrome.tsx` (`SiteFooter` Book Events column).
+3. Independently read `apps/web/src/app/category/[category]/page.tsx` inline `<footer>`.
+4. Grepped `apps/web/src` for Play Store / APK patterns — only the two intended download links.
+5. Inspected `git diff` for both files — additive-only deltas.
+6. Confirmed `ticket-qr.tsx` has no working-tree diff (pre-existing `qrcode` import only).
+
+#### Advisories (non-blocking)
+
+1. **Category footer styling:** the category inline footer uses a small inline `style` rather than shared tokens. Acceptable for this pre-existing minimal footer; if/when that footer is brought onto brand chrome, migrate the APK link to shared classes.
+2. **Label glyph:** `SiteFooter` prefixes the label with `↓`; decision sample text was plain “Download Android App”. Harmless; keep or drop for copy consistency later.
+3. **APK binary:** presence of `apps/web/public/downloads/bobal.apk` is Basher’s track and is **out of scope** for this UI approval (per review brief).
+
+#### Revision owner
+
+N/A — APPROVE. No revision required.
+
+### 2026-12-07 — Linus: APK footer download link
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted
+- **Date:** 2026-12-07
+- **Task:** Add "Download Android App" link to web footer (APK at `/downloads/bobal.apk`)
+- **Aligns with:** 2026-12-07 APK hosting decision; Danny APPROVE same date
+
+#### What was added
+
+##### 1. `apps/web/src/components/site-chrome.tsx` — `SiteFooter`
+
+Added a download link at the bottom of the **Book Events** column (4th column), after the category links:
+
+```tsx
+<a className={footerLinkClass} href="/downloads/bobal.apk" download>
+  ↓ Download Android App
+</a>
+```
+
+- Uses existing `footerLinkClass` (`block text-[20px] font-medium leading-[50px] tracking-[0.6px] hover:text-[#ffc000] text-white`) — no new styles or palette entries.
+- `download` attribute triggers browser file download.
+- No Play Store link. No footer redesign. Additive only.
+
+##### 2. `apps/web/src/app/category/[category]/page.tsx` — inline category footer
+
+Added same link as a third element in the existing `<footer>` near line 92:
+
+```tsx
+<a href="/downloads/bobal.apk" download style={{ fontSize: 12, marginLeft: 16 }}>Download Android App</a>
+```
+
+- Subtle sizing (12px) with `marginLeft: 16` to space from existing elements.
+- No class changes needed; kept inline style to match minimal-additive intent.
+
+#### APK path
+
+`/downloads/bobal.apk` — served from `apps/web/public/downloads/bobal.apk` (Basher's responsibility per squad decision).
+
+#### Typecheck result
+
+`pnpm --filter @bobal/web typecheck` — **exit 2**, but the only error is a pre-existing `Cannot find module 'qrcode'` in `ticket-qr.tsx` (unrelated to this change). No new type errors introduced.
+
+#### Explicit exclusions honoured
+
+- Did not touch `apps/mobile`.
+- No `/download` marketing page created.
+- No Play Store badge or link.
+- No footer layout or column changes.
+
+### 2026-12-07 — Coordinator/Danny: APK hosting — user decision
+
+- **From:** Coordinator (user-confirmed)
+- **Status:** accepted
+- **Date:** 2026-12-07
+- **Supersedes (hosting preference only):** recorded plan’s CDN / `NEXT_PUBLIC_ANDROID_APK_URL` primary recommendation — APK is in-repo under `public/downloads/` for this soft-launch
+
+#### Decision
+
+User explicitly confirmed: **APK lives in the web project's static/public directory** and the footer link triggers a direct download. This overrides the Danny planning advisory to avoid committing APKs to `public/` for this soft-launch phase.
+
+##### Specifics
+
+- **Hosting:** `apps/web/public/downloads/bobal.apk` (stable filename, in-repo)
+- **Play Store:** NOT ready — APK-only for now; no dual Play Store link in v1
+- **Build:** from this repo (`apps/mobile`) via Expo/EAS or debug build
+- **Footer link:** triggers browser APK download (`<a href="/downloads/bobal.apk" download>`)
+- **Soft-launch scope:** public (no invite-only gate required)
+- **Version/checksum in footer:** deferred to v1+ (not required for v1)
+- **Category page footer:** include in same slice (additive)
+
+#### Why
+
+User wants a simple, direct "download the APK from the site" experience before Play Store is ready. The in-project static path is the simplest stable URL for a soft-launch.
+
+#### Notes for Linus
+
+Wire `SiteFooter` and category page inline footer with `<a href="/downloads/bobal.apk" download>Download Android App</a>`. Render link unconditionally (APK presence is Basher's concern). Use existing `footerLinkClass` / yellow accent for consistency.
+
+#### Notes for Basher
+
+Build signed or debug APK from `apps/mobile`. Drop output at `apps/web/public/downloads/bobal.apk`. Document exact build command in `apps/mobile/README.md` or inline note. If EAS credentials block a real build in this session, create the directory + placeholder README and report exactly what the user must run.
+
+### 2026-12-07 — Danny: APK footer download — recorded plan
+
+- **From:** Danny (Lead / Architect)
+- **Status:** recorded plan (proposed at write time; user hosting decision supersedes CDN preference)
+- **Date:** 2026-12-07
+- **Scope:** Plan recorded for history — soft-launch hosting decision above overrides “do not commit APK to `public/`” / env-URL primary recommendation
+- **squad_state MCP:** unavailable this session; direct inbox write was the accepted fallback
+
+#### Constraining team decisions
+
+- **Mobile API integration:** Expo uses shared `/api/v1`, SecureStore, refresh retry, Razorpay-hosted pay — release APK must target a reachable production/staging API (`EXPO_PUBLIC_API_URL`), not emulator `10.0.2.2`.
+- **Linus customer UI + Figma MCP:** Footer is customer-facing chrome (Home / Theater / Checkout use `SiteFooter`). Linus must check Figma for any “Get the app” treatment; if none exists, ship a **minimal additive** link (no footer redesign) and note Figma gap.
+- **Web brand tokens:** Teal/orange/cream/ink from `@bobal/shared/brand.css` — footer already uses `bg-bobal-teal` + yellow hover; link styling should reuse existing `footerLinkClass` / yellow accent, not invent a new palette.
+
+#### Summary recommendation (superseded on hosting)
+
+Original primary recommendation: produce a signed Android APK via **EAS Build**, host at a **stable HTTPS URL** (CDN/object storage), wire footer via **`NEXT_PUBLIC_ANDROID_APK_URL`**, and avoid committing the APK into `apps/web/public/` long-term.
+
+**Superseded for soft-launch:** user accepted **option B** — commit APK under `apps/web/public/downloads/bobal.apk` and use a same-origin direct download link. See hosting decision entry above. EAS/CDN remains a plausible later migration if binary size or update cadence becomes a problem.
+
+#### Findings
+
+##### Mobile / APK location
+
+| Item | Result |
+|------|--------|
+| Path | `apps/mobile` (`@bobal/mobile` v0.1.0) |
+| Stack | Expo `~52`, RN `0.76.9`, SecureStore, Razorpay |
+| `eas.json` | **Missing** (at plan time) |
+| Native `android/` | **Missing** (no prebuild committed) |
+| Scripts | `expo start` / `--android` / `--ios` / `typecheck` only — **no APK build** |
+| `app.json` | name/slug/version `0.1.0`; **no** `android.package`, icons, or signing config |
+| `dist/` | Expo export metadata + Hermes JS bundle — **not an APK** |
+| Repo `*.apk` (shallow) | **None** under bobal (at plan time) |
+| Secondary workspace `whatsapp-business-jaspers-market` | **No** `.apk`/`.aab` — unrelated WhatsApp sample |
+| Env | `EXPO_PUBLIC_API_URL` documented in root README; web `.env.example` has no APK URL |
+
+##### Current footer (at plan time)
+
+- **Canonical:** `SiteFooter` in `apps/web/src/components/site-chrome.tsx` — Home, show detail, checkout
+- **Category listing:** separate minimal legacy footer — not `SiteFooter`
+- **No** existing download / APK / Play Store link (at plan time)
+
+#### Alternatives / trade-offs (as planned)
+
+| Option | Pros | Cons / trade-off |
+|--------|------|------------------|
+| **A. EAS + CDN/env URL** | Clean CI, signed builds, env-per-env | Needs Expo/EAS account, signing keys, hosting bucket |
+| **B. Commit APK under `apps/web/public/downloads/`** | Fastest for a one-off demo | Binary in git; Next deploy size; no signing/update story |
+| **C. GitHub Releases asset URL** | Free, versioned, checksums easy | URL changes per release unless “latest” pattern; private repo = auth wall |
+| **D. Raw EAS artifact URL only** | No extra host | URLs often ephemeral / auth-gated |
+| **E. Play Store link instead/later** | Trust + updates + no sideload warnings | Needs Play listing; prefer as follow-up |
+
+Soft-launch chose **B**.
+
+#### UX / copy proposal (still useful)
+
+- **Placement:** Fourth column under **Book Events**, after category links (shipped).
+- **Label:** Android-only download wording.
+- **Version/checksum:** deferred for v1 per hosting decision.
+- **iOS:** No link yet.
+- **Figma:** Additive only; no footer redesign.
+
+#### Security / trust notes
+
+- Serve APK over **HTTPS** only; never HTTP.
+- Prefer release-signed APK when credentials allow; expect Play Protect / unknown-sources warnings on sideload.
+- Play Store remains the long-term trust path.
+- Do not put signing keystores in the repo.
+
+#### Out of scope (plan)
+
+- iOS / TestFlight
+- Redesigning footer without Figma design context
+- Committing keystores or production secrets
 
 ### 2026-12-07 — Coordinator: thin catalog UI — live-only (option A)
 
@@ -782,6 +1070,125 @@ Marked **`[x]`** only after the six true-viewport captures existed and dimension
 - Category / auth / admin still use legacy non-Tailwind chrome CSS; out of proposal scope (“shared chrome only”).
 - Non-`.figma-*` legacy rules remain in `globals.css` for those screens — consistent with task 5.1 wording.
 - Checkout summary label “GST on fee” vs Figma/spec shorthand “GST” — minor copy drift; align if touching the form during revision.
+
+### 2026-12-07 — Basher: WhatsApp mobile-login OTP template (tooling prepared; registration pending)
+
+- **From:** Basher (Platform Dev)
+- **Status:** prepared; Meta registration blocked by expired access token
+- **Date:** 2026-12-07
+- **Task:** Register separate `bobal_mobile_login_otp` WhatsApp template for mobile login OTP flow
+
+#### Decisions
+
+- Use a **separate** `bobal_mobile_login_otp` template so the existing booking-confirmation template remains unchanged.
+- Register as Meta category `authentication`, locale `en_US`, with preset OTP body, security recommendation, five-minute expiration footer, copy-code OTP button, and 300-second message TTL.
+- Use Graph API `v25.0` for template-management tooling.
+- Keep OTP template configuration in `WHATSAPP_OTP_TEMPLATE_NAME` and `WHATSAPP_OTP_TEMPLATE_LOCALE`; keep booking confirmation on its existing template keys (`WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LOCALE`).
+- Reuse `scripts/register-whatsapp-otp-template.mjs` for WABA discovery and template registration. Script persists only non-secret WhatsApp identifiers/configuration; never prints credentials.
+
+#### Registration outcome
+
+WABA discovery was attempted from the configured phone number ID. Meta rejected with `code 190`, `subcode 463` (expired access token) — no create-template POST was possible; no template ID or approval state exists yet.
+
+After replacing the token locally, run `pnpm whatsapp:register-otp`. Successful WABA discovery will populate the missing WABA ID in the local gitignored environment file.
+
+---
+
+### 2026-12-07 — Danny: WhatsApp mobile-login OTP template review (REJECT)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** rejected
+- **Date:** 2026-12-07
+- **Author reviewed:** Basher
+- **Verdict:** **REJECT**
+- **Required reviser:** Rusty (Basher locked out)
+
+#### Reasons
+
+1. Meta rejected WABA discovery because the access token expired — no template was created, no template ID exists, and no approval state was returned. Retry-ready tooling is not equivalent to completed registration.
+2. `--dry-run` was not side-effect-free by default. The script persisted `WHATSAPP_API_VERSION`, `WHATSAPP_OTP_TEMPLATE_NAME`, and `WHATSAPP_OTP_TEMPLATE_LOCALE` before reaching the dry-run branch. A dry run must not modify `.env` unless persistence is explicitly requested.
+
+#### What passed
+
+- Graph payload matches Meta's copy-code AUTHENTICATION template structure: `category: "authentication"`, preset body with security recommendation, expiration footer, OTP/copy-code button, 300-second message TTL.
+- Token handling sound: access token read from gitignored env, sent only in Authorization header, omitted from all output.
+- Booking-confirmation configuration (`WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LOCALE`) remains separate and intact.
+- Package wiring, documented dry-run with `--no-persist`, and `git diff --check` passed.
+
+#### Required revision
+
+Rusty must make dry-run non-mutating by default. After credential owner refreshes local Meta token, Rusty must rerun registration and record actual Meta result (template ID and status on success, or new actionable API failure). **Re-review required.**
+
+---
+
+### 2026-12-07 — Rusty: WhatsApp mobile-login OTP template revision (dry-run fixed; re-review pending)
+
+- **From:** Rusty (Full-Stack Dev)
+- **Status:** revision accepted (Danny APPROVE — credential blocker; human action required)
+- **Date:** 2026-12-07
+- **Responds to:** Danny REJECT of Basher's original registration tooling
+
+#### Revision
+
+- `--dry-run` now forces persistence off before any environment-file write can occur.
+- README documents that dry-run neither calls Meta nor modifies `.env`.
+- SHA-256 before/after check verified root `.env` remained byte-for-byte unchanged during dry-run.
+- Existing booking-confirmation keys (`WHATSAPP_TEMPLATE_*`) remain untouched; OTP configuration uses separate `WHATSAPP_OTP_TEMPLATE_*` keys.
+
+#### Verification
+
+- `node --check scripts/register-whatsapp-otp-template.mjs` — passed.
+- `node scripts/register-whatsapp-otp-template.mjs --dry-run` — passed and reported intended non-secret OTP configuration.
+- IDE lint check — no errors.
+
+#### Live registration result
+
+One live registration attempt reached Meta and failed with HTTP 401, `code 190`, `subcode 463` (expired access-token session). No template was created; no Meta template ID or approval state to report.
+
+#### Pending action
+
+Replace expired access token in local gitignored `.env`, then run:
+1. `pnpm whatsapp:register-otp -- --dry-run`
+2. `pnpm whatsapp:register-otp`
+
+The second command must return an actual template ID and status before registration is considered complete.
+
+---
+
+### 2026-12-07 — Danny: WhatsApp OTP template re-review (APPROVE — credential blocker)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-07
+- **Author reviewed:** Rusty
+- **Responds to:** Rusty's revision of Basher's original tooling
+- **Verdict:** **APPROVE** (with credential blocker — human action required)
+
+#### Checklist
+
+| # | Requirement | Result |
+|---|-------------|--------|
+| 1 | `--dry-run` does NOT write `.env` | Pass — `options.persist = false` unconditionally set before any I/O; all `persistSafeValues` calls guarded by `if (options.persist)`; SHA-256 parity consistent |
+| 2 | AUTHENTICATION OTP payload matches Meta requirements | Pass — `category: "authentication"`, `add_security_recommendation: true`, `code_expiration_minutes` (1–90, default 5), OTP copy-code button, `message_send_ttl_seconds` default 300 |
+| 3 | Booking-confirmation template untouched | Pass — `WHATSAPP_OTP_TEMPLATE_*` keys separate from `WHATSAPP_TEMPLATE_*`; script only writes OTP and WABA ID keys |
+| 4 | Expired token: script defect or credential blocker? | Credential blocker (human) — error code 190/463 is Meta session-expiry; script error surfacing is correct; retryable |
+| 5 | README / documentation | Pass — register command, dry-run semantics, and `--dry-run` disables persistence documented |
+
+#### Advisories (non-blocking)
+
+- No `--help` flag — script throws "Unknown option" on `--help`; low priority.
+- `persistSafeValues` for safe config fires before WABA discovery call on fresh environment; benign (non-secret values only).
+- No idempotency guard — re-running after successful registration will attempt duplicate create; Meta rejects with error; acceptable.
+
+#### Next human steps (required before registration is complete)
+
+1. Refresh `WHATSAPP_ACCESS_TOKEN` in local gitignored `.env` with valid non-expired Meta System User token (needs `whatsapp_business_messaging` permission).
+2. Run dry-run: `pnpm whatsapp:register-otp -- --dry-run`
+3. Run live registration: `pnpm whatsapp:register-otp`
+4. Confirm output shows `"result": "created"` with a non-null `templateId`.
+5. Meta AUTHENTICATION template approval may be near-instant or up to 24 hours; poll Business Manager or re-run to check status.
+
+---
 
 ## Governance
 
