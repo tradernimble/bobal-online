@@ -55,7 +55,7 @@ export class AdminController {
   /** Store one or more show images on local disk. The first stored image remains the card image. */
   @Post("shows/:id/images")
   @UseInterceptors(FilesInterceptor("images", 12, {
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: { fileSize: 12 * 1024 * 1024 },
     fileFilter: (_req, file, callback) => {
       const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
       if (!allowed.includes(file.mimetype)) {

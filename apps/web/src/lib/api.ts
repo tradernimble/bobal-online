@@ -84,6 +84,14 @@ export function getApiUrl(path: string) {
   return `${apiBaseUrl.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
 }
 
+/** Uploaded show images are files on the API host (`/uploads/...`). */
+export function mediaSrc(url?: string | null, fallback = "") {
+  if (!url) return fallback;
+  if (/^(https?:|blob:|data:)/.test(url)) return url;
+  const origin = apiBaseUrl.replace(/\/api\/v1\/?$/, "");
+  return `${origin}${url.startsWith("/") ? url : `/${url}`}`;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},

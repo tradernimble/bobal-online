@@ -12,7 +12,11 @@ export function formatShowtime(showtime?: string) {
   if (!showtime) return undefined;
   const date = new Date(showtime);
   if (Number.isNaN(date.getTime())) return showtime;
-  return date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  return date.toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  });
 }
 
 export function ticketQrText(details: TicketDetails) {

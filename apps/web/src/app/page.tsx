@@ -5,6 +5,7 @@ import {
   formatPaise,
   getCatalogCities,
   getCatalogShows,
+  mediaSrc,
   showTitle,
   type CatalogShow,
 } from "@/lib/api";
@@ -36,12 +37,12 @@ function formatShowDate(show?: CatalogShow) {
   if (!startsAt) return null;
   const date = new Date(startsAt);
   if (Number.isNaN(date.getTime())) return null;
-  const day = date.getDate();
+  const day = date.getUTCDate();
   const suffix =
     day % 10 === 1 && day !== 11 ? "st" :
     day % 10 === 2 && day !== 12 ? "nd" :
     day % 10 === 3 && day !== 13 ? "rd" : "th";
-  return `${day}${suffix} ${date.toLocaleDateString("en-IN", { month: "long" })}`;
+  return `${day}${suffix} ${date.toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" })}`;
 }
 
 function categoryTag(category?: string) {
@@ -50,7 +51,7 @@ function categoryTag(category?: string) {
 }
 
 function showMedia(show: CatalogShow, fallback: string) {
-  return show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl ?? fallback;
+  return mediaSrc(show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl, fallback);
 }
 
 function startingPriceCopy(show?: CatalogShow) {
