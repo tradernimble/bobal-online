@@ -7,10 +7,12 @@ import {
   apiRequest,
   formatPaise,
   formatPrice,
+  mediaSrc,
   readSession,
   type AuthSession,
   type CatalogShow,
 } from "@/lib/api";
+import { formatShowDateLong, formatShowTimeRange } from "@/lib/show-time";
 
 interface CheckoutFormProps {
   show: CatalogShow;
@@ -356,19 +358,15 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="mb-3.5 h-[180px] w-full rounded-xl object-cover"
-          src={show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl ?? "/figma/upcoming-main.png"}
+          src={mediaSrc(show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl, "/figma/upcoming-main.png")}
           alt=""
         />
         <h2 className="m-0 mb-1 font-poppins text-lg font-bold text-bobal-teal">{showLabel}</h2>
         <p className="m-0 text-sm text-bobal-ink">⌖ {venueName}</p>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          {when
-            ? new Date(when).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })
-            : "Sunday, 20th December"}
+          {when ? formatShowDateLong(when) : "Sunday, 20th December"}
           <span className="inline-flex min-h-8 items-center rounded-bobal border border-bobal-teal/20 bg-bobal-teal/5 px-3 text-[13px] font-bold text-bobal-teal">
-            {when
-              ? new Date(when).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })
-              : "6:30 – 8:30"}
+            {when ? formatShowTimeRange(when, selectedSlot?.endsAt) : "6:30 – 8:30"}
           </span>
         </p>
         <div className="mt-4 flex justify-between gap-3 border-b border-[#e9e3d8] py-3 text-sm">

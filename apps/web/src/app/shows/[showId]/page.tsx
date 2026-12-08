@@ -7,10 +7,12 @@ import {
   getCatalogCities,
   getCatalogShow,
   getCatalogShows,
+  mediaSrc,
   showTitle,
   type CatalogShow,
 } from "@/lib/api";
 import { IconBox, SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { formatShowClock, formatShowDateLong } from "@/lib/show-time";
 
 interface ShowPageProps {
   params: Promise<{ showId: string }>;
@@ -18,13 +20,6 @@ interface ShowPageProps {
 
 const ctaClass =
   "inline-flex min-h-[61px] w-full items-center justify-center rounded-bobal border-0 bg-bobal-orange px-7 font-poppins text-xl font-bold text-white hover:bg-[#e4570c]";
-
-function formatClock(value: string) {
-  return new Date(value).toLocaleTimeString("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 export default async function ShowPage({ params }: ShowPageProps) {
   const { showId } = await params;
@@ -79,7 +74,7 @@ export default async function ShowPage({ params }: ShowPageProps) {
         ? formatPaise(ticketPricePaise)
         : formatPrice(firstTicket?.price ?? show.startingPrice);
   const showDate = firstSlot?.startsAt ?? firstSlot?.dateTime;
-  const media = show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl ?? "/figma/upcoming-main.png";
+  const media = mediaSrc(show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl, "/figma/upcoming-main.png");
   const relatedCards = related
     .filter((item) => item.id !== show.id)
     .slice(0, 4)
@@ -91,21 +86,15 @@ export default async function ShowPage({ params }: ShowPageProps) {
         ? "Theater"
         : item.category.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
       blurb: item.description ?? item.venue?.name ?? "Odisha",
-      image: item.imageUrl ?? item.coverImageUrl ?? item.mediaUrl ?? "/figma/cat-theatres.png",
+      image: mediaSrc(item.imageUrl ?? item.coverImageUrl ?? item.mediaUrl, "/figma/cat-theatres.png"),
     }));
   const elsewhereCards = relatedCards;
-  const dateLabel = showDate
-    ? new Date(showDate).toLocaleDateString("en-IN", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-      })
-    : "Date to be announced";
+  const dateLabel = showDate ? formatShowDateLong(showDate) : "Date to be announced";
   const endsAt = firstSlot?.endsAt;
   const timeLabel = showDate
     ? endsAt
-      ? `${formatClock(showDate)} – ${formatClock(endsAt)}`
-      : formatClock(showDate)
+      ? `${formatShowClock(showDate)} – ${formatShowClock(endsAt)}`
+      : formatShowClock(showDate)
     : "Showtimes on checkout";
   const tagline = "Odissi, jatra, and the night’s play";
   const bodyCopy = show.description

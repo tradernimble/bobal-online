@@ -10,6 +10,7 @@ import {
   getAdminBookings,
   getAdminCities,
   isAdminSession,
+  mediaSrc,
   readSession,
   showTitle,
   type AdminBooking,
@@ -18,6 +19,7 @@ import {
   type CatalogShow,
 } from "@/lib/api";
 import { DateTimeField } from "@/components/date-time-field";
+import { isoToWallClockInput, wallClockToIso } from "@/lib/show-time";
 
 const categoryLabels: Record<string, string> = {
   theatres: "Theatres",
@@ -68,20 +70,10 @@ function resourceId(value: unknown): string | undefined {
   return record.id ?? record.data?.id;
 }
 
-function localDateTime(value?: string) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
+const MAX_SHOW_IMAGE_BYTES = 12 * 1024 * 1024;
 
-function localDateInput(value?: string) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+function localDateTime(value?: string) {
+  return isoToWallClockInput(value);
 }
 
 function draftKey(prefix: string) {
@@ -175,6 +167,7 @@ function formatDateTime(value?: string) {
   return date.toLocaleString("en-IN", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "UTC",
   });
 }
 
@@ -530,15 +523,19 @@ export function AdminCatalog() {
           });
         } catch (reason) {
           const apiMessage = reason instanceof Error ? reason.message : "Image upload failed.";
-          throw new Error(`Show saved, but images were not stored: ${apiMessage}`);
+          const notice = apiMessage.toLowerCase().includes("large") || apiMessage.toLowerCase().includes("size")
+            ? "This image is too large. Upload a lower-resolution image under 12MB."
+            : `The image was not saved. ${apiMessage}`;
+          window.alert(notice);
+          throw new Error(`Show saved, but images were not stored: ${notice}`);
         }
       }
 
       for (const slot of slotsToSave) {
         const showtimePayload = {
           showId,
-          startsAt: new Date(slot.startsAt).toISOString(),
-          endsAt: slot.endsAt.trim() ? new Date(slot.endsAt).toISOString() : null,
+          startsAt: wallClockToIso(slot.startsAt),
+          endsAt: slot.endsAt.trim() ? wallClockToIso(slot.endsAt) : null,
           active: slot.active,
         };
         const savedSlot = await apiRequest<{ id: string }>(
@@ -886,28 +883,36 @@ export function AdminCatalog() {
                   multiple
                   onChange={(event) => {
                     const files = Array.from(event.target.files ?? []);
+                    event.target.value = "";
                     if (!files.length) return;
+                    const oversized = files.filter((file) => file.size > MAX_SHOW_IMAGE_BYTES);
+                    if (oversized.length) {
+                      window.alert(
+                        `${oversized.map((file) => file.name).join(", ")} is larger than 12MB. Upload a lower-resolution image. Files up to 12MB are accepted.`,
+                      );
+                    }
+                    const accepted = files.filter((file) => file.size <= MAX_SHOW_IMAGE_BYTES);
+                    if (!accepted.length) return;
                     setPendingImages((current) => [
                       ...current,
-                      ...files.map((file) => ({
+                      ...accepted.map((file) => ({
                         key: draftKey("img"),
                         file,
                         url: URL.createObjectURL(file),
                       })),
                     ]);
-                    event.target.value = "";
                   }}
                 />
               </label>
               <p className="admin-hint">
-                Upload one or more images. The first image is the one on the show card. A URL is not required.
+                Upload one or more images up to 12MB. The first image is the one on the show card. A URL is not required.
               </p>
               {(keptMedia.length > 0 || pendingImages.length > 0) && (
                 <div className="admin-fields-row" style={{ marginTop: 12 }}>
                   {keptMedia.map((url, index) => (
                     <div key={url}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt="" style={{ width: "100%", height: 96, objectFit: "cover", borderRadius: 8 }} />
+                      <img src={mediaSrc(url)} alt="" style={{ width: "100%", height: 96, objectFit: "cover", borderRadius: 8 }} />
                       <div className="admin-inline-actions">
                         {index === 0 ? <span className="admin-hint">Card image</span> : null}
                         <button
