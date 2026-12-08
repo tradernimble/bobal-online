@@ -46,8 +46,10 @@ Configure only the services you use locally:
 | `RAZORPAY_WEBHOOK_SECRET` | API | Signature secret for Razorpay webhook reconciliation |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | API | Outgoing confirmation email server |
 | `NOTIFICATION_FROM_EMAIL` | API | Sender address (default `notification@bobal.online`) |
-| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | API | Meta WhatsApp Cloud API credentials |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID` | API / scripts | Meta WhatsApp Cloud API credentials and account identifiers |
+| `WHATSAPP_API_VERSION` | API / scripts | Graph API version used by WhatsApp management tooling |
 | `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LOCALE` | API | Approved booking-confirmation template and locale |
+| `WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_OTP_TEMPLATE_LOCALE` | Mobile auth / scripts | Mobile-login OTP template and locale; separate from booking confirmation |
 | `EXPO_PUBLIC_API_URL` | Mobile | API base URL reachable from the device/emulator |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_MOBILE`, `SEED_ADMIN_NAME` | API seed | Idempotent ADMIN user for `/admin/*` (local-dev defaults in `.env.example`) |
 
@@ -56,6 +58,18 @@ credentials blank when those integrations are not enabled. If you opt into the
 local Docker Postgres instead of the shared host, start it with `pnpm db:up`
 and stop it with `pnpm db:down`. The health route does not require a live
 database connection.
+
+Register the mobile-login OTP authentication template with:
+
+```sh
+pnpm whatsapp:register-otp
+```
+
+The script loads the root `.env` without printing credentials, discovers and
+persists `WHATSAPP_WABA_ID` when necessary, and submits a copy-code
+authentication template. Use `pnpm whatsapp:register-otp -- --dry-run` to
+validate its non-secret configuration without calling Meta or modifying
+`.env`; `--dry-run` disables persistence automatically.
 
 Populate the demo Odisha catalog with `pnpm db:seed` after migrations. The
 same seed upserts an ADMIN user from `SEED_ADMIN_*` (see `.env.example`). Log

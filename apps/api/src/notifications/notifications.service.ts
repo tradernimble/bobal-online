@@ -92,22 +92,52 @@ export class NotificationsService {
     }
     const show = booking.showtime.show;
     try {
+      // Normalize phone: prefix 91 for 10-digit Indian mobiles
+      const rawDigits = booking.attendeeMobile.replace(/\D/g, "");
+      const toPhone = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+
+      // Format datetime as "DD MMM YYYY, hh:mm AM/PM" using built-in JS
+      const startsAt = booking.showtime.startsAt;
+      const formattedDatetime = startsAt.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+        timeZone: "Asia/Kolkata",
+      }).replace(",", "").replace(/(\d{2}) (\w{3}) (\d{4})/, "$1 $2 $3,");
+
+      // QR code image URL for ticket reference
+      const qrData = encodeURIComponent(booking.ticketReference || "");
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${qrData}`;
+
       const response = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           messaging_product: "whatsapp",
-          to: booking.attendeeMobile.replace(/\D/g, ""),
+          to: toPhone,
           type: "template",
           template: {
             name: template,
             language: { code: process.env.WHATSAPP_TEMPLATE_LOCALE || "en" },
-            components: [{ type: "body", parameters: [
-              { type: "text", text: show.title },
-              { type: "text", text: show.venue.name },
-              { type: "text", text: booking.showtime.startsAt.toISOString() },
-              { type: "text", text: booking.ticketReference || "" },
-            ] }],
+            components: [
+              {
+                type: "header",
+                parameters: [{ type: "image", image: { link: qrUrl } }],
+              },
+              {
+                type: "body",
+                parameters: [
+                  { type: "text", parameter_name: "customer_name", text: booking.attendeeName || "" },
+                  { type: "text", parameter_name: "event_name", text: show.title },
+                  { type: "text", parameter_name: "booking_id", text: booking.ticketReference || "" },
+                  { type: "text", parameter_name: "event_datetime", text: formattedDatetime },
+                  { type: "text", parameter_name: "ticket_count", text: booking.quantity.toString() },
+                ],
+              },
+            ],
           },
         }),
       });

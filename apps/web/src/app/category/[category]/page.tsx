@@ -89,7 +89,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           </div>
         )}
       </section>
-      <footer><Link className="wordmark" href="/">bobal<span>.</span></Link><span>Click . Book . Done!</span></footer>
+      <footer><Link className="wordmark" href="/">bobal<span>.</span></Link><span>Click . Book . Done!</span><a href="/downloads/bobal.apk" download style={{ fontSize: 12, marginLeft: 16 }}>Download Android App</a></footer>
     </main>
   );
 }

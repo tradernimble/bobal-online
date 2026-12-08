@@ -13,6 +13,7 @@
     "dev:mobile": "pnpm --filter @bobal/mobile start",
     "build": "pnpm --recursive --if-present build",
     "typecheck": "pnpm --recursive --if-present typecheck",
+    "whatsapp:register-otp": "node scripts/register-whatsapp-otp-template.mjs",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @bobal/api migration:run",

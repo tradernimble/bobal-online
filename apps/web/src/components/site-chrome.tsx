@@ -232,6 +232,9 @@ export function SiteFooter({ city }: { city: string }) {
               {categoryLabels[category]}
             </Link>
           ))}
+          <a className={footerLinkClass} href="/downloads/bobal.apk" download>
+            ↓ Download Android App
+          </a>
         </div>
       </div>
 

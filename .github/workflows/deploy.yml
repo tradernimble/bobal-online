@@ -12,13 +12,107 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  EXPO_PUBLIC_API_URL: https://dev.bobal.online/api/v1
+
 jobs:
+  build-apk:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.24.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;26.1.10909125" \
+            "platform-tools"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Cache Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/mobile/android/**/*.gradle*', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bake mobile API URL
+        run: |
+          set -euo pipefail
+          printf 'EXPO_PUBLIC_API_URL=%s\n' "$EXPO_PUBLIC_API_URL" > apps/mobile/.env
+          cat apps/mobile/.env
+
+      - name: Build debug APK
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Stage APK for web download
+        run: |
+          set -euo pipefail
+          mkdir -p apps/web/public/downloads
+          src="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$src"
+          cp "$src" apps/web/public/downloads/bobal.apk
+          ls -lh apps/web/public/downloads/bobal.apk
+          sha256sum apps/web/public/downloads/bobal.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bobal-apk
+          path: apps/web/public/downloads/bobal.apk
+          if-no-files-found: error
+          retention-days: 3
+
   deploy:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bobal-apk
+          path: apps/web/public/downloads
+
+      - name: Confirm APK staged
+        run: |
+          set -euo pipefail
+          test -f apps/web/public/downloads/bobal.apk
+          ls -lh apps/web/public/downloads/bobal.apk
 
       - name: Start SSH agent
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
@@ -56,6 +150,8 @@ jobs:
             --exclude apps/api/dist \
             --exclude apps/web/.next \
             --exclude .expo \
+            --exclude apps/mobile/android/app/build \
+            --exclude apps/mobile/android/.gradle \
             -e "ssh -p ${port} -o StrictHostKeyChecking=yes" \
             ./ "${VPS_USER}@${VPS_HOST}:${VPS_APP_DIR}/"
 
