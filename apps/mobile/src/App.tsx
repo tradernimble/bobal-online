@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,11 +12,28 @@ import {
 } from "react-native";
 import RazorpayCheckout from "react-native-razorpay";
 import { StatusBar } from "expo-status-bar";
+import {
+  DMSans_400Regular,
+  DMSans_500Medium,
+  DMSans_600SemiBold,
+  DMSans_700Bold,
+  DMSans_800ExtraBold,
+  DMSans_900Black,
+  useFonts,
+} from "@expo-google-fonts/dm-sans";
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { brand } from "@bobal/shared";
+import { accountDisplayName } from "./account";
 import {
   ApiError,
   Booking,
+  SessionUser,
   Show,
+  Showtime,
   clearSession,
   createBooking,
   createPaymentOrder,
@@ -24,11 +41,16 @@ import {
   fetchShow,
   fetchShows,
   getAccessToken,
+  getSessionUser,
   login,
   register,
   saveSession,
   verifyPayment,
 } from "./api";
+import { bookingShowName, formatShowtime, showtimeStart, showTitle } from "./showtime";
+import { installDmSansText } from "./typography";
+
+const MAX_SEATS = 10;
 
 type Tab = "home" | "tickets" | "account";
 type Screen =
@@ -38,23 +60,76 @@ type Screen =
   | { name: "confirmation"; booking: Booking };
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    DMSans_800ExtraBold,
+    DMSans_900Black,
+  });
+
+  if (fontsLoaded) installDmSansText();
+
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      {fontsLoaded || fontError ? (
+        <Root />
+      ) : (
+        <View style={styles.center}>
+          <ActivityIndicator color={brand.colors.orange} />
+        </View>
+      )}
+    </SafeAreaProvider>
+  );
+}
+
+function Root() {
   const [sessionChecked, setSessionChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [screen, setScreen] = useState<Screen>({ name: "tabs", tab: "home" });
+  const [stack, setStack] = useState<Screen[]>([{ name: "tabs", tab: "home" }]);
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
+  const screen = stack[stack.length - 1] ?? { name: "tabs" as const, tab: "home" as const };
 
   useEffect(() => {
-    void getAccessToken().then((token) => {
+    void Promise.all([getAccessToken(), getSessionUser()]).then(([token, sessionUser]) => {
       setAuthenticated(Boolean(token));
+      setUser(sessionUser);
       setSessionChecked(true);
     });
   }, []);
 
+  useEffect(() => {
+    if (!authenticated) return undefined;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (stackRef.current.length <= 1) return false;
+      setStack((current) => (current.length > 1 ? current.slice(0, -1) : current));
+      return true;
+    });
+    return () => subscription.remove();
+  }, [authenticated]);
+
+  function pop() {
+    setStack((current) => (current.length > 1 ? current.slice(0, -1) : current));
+  }
+
+  function push(next: Screen) {
+    setStack((current) => [...current, next]);
+  }
+
+  async function rememberSession(session: NonNullable<Awaited<ReturnType<typeof login>>>) {
+    await saveSession(session);
+    setUser(session.user ?? (await getSessionUser()));
+    setAuthenticated(true);
+  }
+
   async function handleLogin(email: string, password: string) {
     const session = await login(email, password);
     if (!session) throw new ApiError("The API did not return an access token", 401);
-    await saveSession(session);
-    setAuthenticated(true);
+    await rememberSession(session);
   }
 
   async function handleRegister(input: {
@@ -65,13 +140,14 @@ export default function App() {
   }) {
     const session = await register(input);
     if (!session) throw new ApiError("The API did not return an access token", 401);
-    await saveSession(session);
-    setAuthenticated(true);
+    await rememberSession(session);
   }
 
   async function handleLogout() {
     await clearSession();
+    setUser(null);
     setAuthenticated(false);
+    setStack([{ name: "tabs", tab: "home" }]);
   }
 
   if (!sessionChecked) {
@@ -97,9 +173,9 @@ export default function App() {
     return (
       <ShowScreen
         showId={screen.showId}
-        onBack={() => setScreen({ name: "tabs", tab: "home" })}
+        onBack={pop}
         onCheckout={(show, showtimeId, ticketTypeId) =>
-          setScreen({ name: "checkout", show, showtimeId, ticketTypeId })
+          push({ name: "checkout", show, showtimeId, ticketTypeId })
         }
       />
     );
@@ -111,9 +187,12 @@ export default function App() {
         show={screen.show}
         showtimeId={screen.showtimeId}
         ticketTypeId={screen.ticketTypeId}
-        onBack={() => setScreen({ name: "show", showId: screen.show.id })}
+        onBack={pop}
         onConfirmed={(booking) =>
-          setScreen({ name: "confirmation", booking })
+          push({
+            name: "confirmation",
+            booking: { ...booking, show: booking.show ?? screen.show },
+          })
         }
       />
     );
@@ -123,29 +202,26 @@ export default function App() {
     return (
       <ConfirmationScreen
         booking={screen.booking}
-        onViewBookings={() => setScreen({ name: "tabs", tab: "tickets" })}
+        onViewBookings={() => setStack([{ name: "tabs", tab: "tickets" }])}
       />
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style="light" />
+    <ScreenShell backgroundColor={brand.colors.cream} statusBar="dark">
       {screen.tab === "home" ? (
-        <HomeScreen
-          onOpen={(showId) => setScreen({ name: "show", showId })}
-        />
+        <HomeScreen onOpen={(showId) => push({ name: "show", showId })} />
       ) : screen.tab === "tickets" ? (
         <TicketsScreen />
       ) : (
-        <AccountScreen onLogout={handleLogout} />
+        <AccountScreen user={user} onLogout={handleLogout} />
       )}
       <View style={styles.tabBar}>
         {(["home", "tickets", "account"] as Tab[]).map((tab) => (
           <Pressable
             key={tab}
             accessibilityRole="tab"
-            onPress={() => setScreen({ name: "tabs", tab })}
+            onPress={() => setStack([{ name: "tabs", tab }])}
             style={styles.tabButton}
           >
             <Text
@@ -159,7 +235,42 @@ export default function App() {
           </Pressable>
         ))}
       </View>
-    </SafeAreaView>
+    </ScreenShell>
+  );
+}
+
+function ScreenShell(props: {
+  children: ReactNode;
+  backgroundColor: string;
+  statusBar: "light" | "dark";
+  bottom?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: props.backgroundColor,
+        paddingTop: insets.top,
+        paddingBottom: props.bottom ? insets.bottom : 0,
+      }}
+    >
+      <StatusBar style={props.statusBar} />
+      {props.children}
+    </View>
+  );
+}
+
+function ShowtimeLines(props: { item?: Showtime | null; summary?: boolean }) {
+  const formatted = formatShowtime(props.item);
+  if (!formatted.date && !formatted.time) {
+    return <Text style={styles.optionText}>Showtime</Text>;
+  }
+  return (
+    <View style={[styles.showtimeLines, props.summary && styles.showtimeSummary]}>
+      {formatted.date ? <Text style={styles.showtimeDate}>{formatted.date}</Text> : null}
+      {formatted.time ? <Text style={styles.showtimeTime}>{formatted.time}</Text> : null}
+    </View>
   );
 }
 
@@ -203,8 +314,7 @@ function AuthScreen(props: {
   }
 
   return (
-    <SafeAreaView style={styles.authSafe}>
-      <StatusBar style="light" />
+    <ScreenShell backgroundColor={brand.colors.teal} statusBar="light" bottom>
       <ScrollView contentContainerStyle={styles.authContent}>
         <Text style={styles.wordmark}>
           bobal<Text style={styles.wordmarkDot}>.</Text>
@@ -276,7 +386,7 @@ function AuthScreen(props: {
           </Pressable>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenShell>
   );
 }
 
@@ -343,7 +453,7 @@ function HomeScreen(props: { onOpen: (showId: string) => void }) {
               <Text style={styles.showCategory}>
                 {(show.category ?? "THEATRE").toUpperCase()}
               </Text>
-              <Text style={styles.showName}>{show.name ?? show.title}</Text>
+              <Text style={styles.showName}>{showTitle(show) || "Show"}</Text>
               <Text style={styles.showVenue}>
                 {show.venueName ?? show.venue?.name ?? "Venue to be announced"}
               </Text>
@@ -387,31 +497,34 @@ function ShowScreen(props: {
   const ticketTypes = showtime?.ticketTypes ?? [];
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <ScreenShell backgroundColor={brand.colors.cream} statusBar="dark" bottom>
       <ScrollView contentContainerStyle={styles.detailContent}>
         <Pressable onPress={props.onBack} style={styles.backButton}>
           <Text style={styles.backText}>‹ Back</Text>
         </Pressable>
         <Text style={styles.detailCategory}>{(show.category ?? "THEATRE").toUpperCase()}</Text>
-        <Text style={styles.detailTitle}>{show.name ?? show.title}</Text>
+        <Text style={styles.detailTitle}>{showTitle(show) || "Show"}</Text>
         <Text style={styles.detailVenue}>
           {show.venueName ?? show.venue?.name ?? "Venue to be announced"}
         </Text>
+        {showtime ? <ShowtimeLines item={showtime} summary /> : null}
         {show.description ? <Text style={styles.description}>{show.description}</Text> : null}
 
         <Text style={styles.sectionTitle}>Choose showtime</Text>
         {show.showtimes?.map((item) => (
           <Pressable
             key={item.id}
-            style={[styles.option, showtimeId === item.id && styles.optionActive]}
+            style={[
+              styles.option,
+              styles.showtimeOption,
+              showtimeId === item.id && styles.optionActive,
+            ]}
             onPress={() => {
               setShowtimeId(item.id);
               setTicketTypeId(item.ticketTypes?.[0]?.id ?? "");
             }}
           >
-            <Text style={styles.optionText}>
-              {item.startsAt ?? item.startTime ?? item.dateTime ?? "Showtime"}
-            </Text>
+            <ShowtimeLines item={item} />
           </Pressable>
         ))}
 
@@ -441,7 +554,7 @@ function ShowScreen(props: {
           <Text style={styles.primaryButtonText}>Continue to checkout</Text>
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenShell>
   );
 }
 
@@ -460,7 +573,13 @@ function CheckoutScreen(props: {
 
   async function pay() {
     const parsedQuantity = Number(quantity);
-    if (!name || !mobile || parsedQuantity < 1) {
+    if (
+      !name ||
+      !mobile ||
+      !Number.isInteger(parsedQuantity) ||
+      parsedQuantity < 1 ||
+      parsedQuantity > MAX_SEATS
+    ) {
       Alert.alert("Missing details", "Enter attendee name, mobile, and quantity.");
       return;
     }
@@ -480,7 +599,7 @@ function CheckoutScreen(props: {
         amount: order.amount,
         currency: order.currency,
         name: "Bobal",
-        description: props.show.name ?? props.show.title ?? "Show ticket",
+        description: showTitle(props.show) || "Show ticket",
         order_id: order.orderId,
         prefill: { name, contact: mobile, email },
         theme: { color: brand.colors.teal },
@@ -491,6 +610,10 @@ function CheckoutScreen(props: {
         razorpay_order_id: result.razorpay_order_id,
         razorpay_signature: result.razorpay_signature,
       });
+      if (!confirmed) {
+        Alert.alert("Payment not completed", "The booking could not be confirmed.");
+        return;
+      }
       props.onConfirmed(confirmed);
     } catch (error: any) {
       Alert.alert(
@@ -502,16 +625,17 @@ function CheckoutScreen(props: {
     }
   }
 
+  const showtime = props.show.showtimes?.find((item) => item.id === props.showtimeId);
+
   return (
-    <SafeAreaView style={styles.safe}>
+    <ScreenShell backgroundColor={brand.colors.cream} statusBar="dark" bottom>
       <ScrollView contentContainerStyle={styles.detailContent}>
         <Pressable onPress={props.onBack} style={styles.backButton}>
           <Text style={styles.backText}>‹ Back</Text>
         </Pressable>
         <Text style={styles.detailTitle}>Checkout</Text>
-        <Text style={styles.detailVenue}>
-          {props.show.name ?? props.show.title}
-        </Text>
+        <Text style={styles.detailVenue}>{showTitle(props.show) || "Show"}</Text>
+        {showtime ? <ShowtimeLines item={showtime} summary /> : null}
         <TextInput
           style={styles.input}
           placeholder="Attendee name"
@@ -535,7 +659,7 @@ function CheckoutScreen(props: {
         />
         <Text style={styles.sectionTitle}>Quantity</Text>
         <View style={styles.quantityRow}>
-          {["1", "2", "3", "4"].map((value) => (
+          {Array.from({ length: MAX_SEATS }, (_, index) => String(index + 1)).map((value) => (
             <Pressable
               key={value}
               style={[styles.quantityButton, quantity === value && styles.optionActive]}
@@ -558,7 +682,7 @@ function CheckoutScreen(props: {
           )}
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenShell>
   );
 }
 
@@ -566,35 +690,30 @@ function ConfirmationScreen(props: {
   booking: Booking;
   onViewBookings: () => void;
 }) {
-  const reference =
-    props.booking.ticketReference ??
-    props.booking.reference ??
-    props.booking.id;
+  const showName = bookingShowName(props.booking);
   return (
-    <SafeAreaView style={styles.confirmSafe}>
-      <StatusBar style="light" />
+    <ScreenShell backgroundColor={brand.colors.teal} statusBar="light" bottom>
       <View style={styles.confirmContent}>
-        <View style={styles.confirmMark}>
-          <Text style={styles.confirmMarkText}>✓</Text>
+        <View style={styles.confirmHero}>
+          <View style={styles.confirmMark}>
+            <Text style={styles.confirmMarkText}>✓</Text>
+          </View>
+          <Text style={styles.confirmTitle}>You’re going!</Text>
+          <Text style={styles.confirmSubtitle}>Your ticket is confirmed</Text>
         </View>
-        <Text style={styles.confirmTitle}>You’re going!</Text>
-        <Text style={styles.confirmSubtitle}>Your ticket is confirmed</Text>
         <View style={styles.ticketCard}>
-          <Text style={styles.ticketLabel}>Ticket reference</Text>
-          <Text style={styles.ticketReference}>{reference}</Text>
-          {props.booking.show?.name ? (
-            <Text style={styles.ticketShow}>{props.booking.show.name}</Text>
-          ) : null}
+          <Text style={styles.ticketLabel}>Show</Text>
+          <Text style={styles.ticketReference}>{showName}</Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          style={styles.primaryButton}
+          style={styles.confirmButton}
           onPress={props.onViewBookings}
         >
-          <Text style={styles.primaryButtonText}>View in Bookings</Text>
+          <Text style={styles.confirmButtonText}>View in Bookings</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </ScreenShell>
   );
 }
 
@@ -637,9 +756,10 @@ function TicketsScreen() {
               <Text style={styles.showCategory}>
                 {(ticket.status ?? "CONFIRMED").toUpperCase()}
               </Text>
-              <Text style={styles.showName}>
-                {ticket.show?.name ?? ticket.show?.title ?? "Bobal show"}
-              </Text>
+              <Text style={styles.showName}>{bookingShowName(ticket)}</Text>
+              {showtimeStart(ticket.showtime) ? (
+                <ShowtimeLines item={ticket.showtime} summary />
+              ) : null}
               <Text style={styles.showVenue}>
                 Ticket ref: {ticket.ticketReference ?? ticket.reference ?? ticket.id}
               </Text>
@@ -651,14 +771,14 @@ function TicketsScreen() {
   );
 }
 
-function AccountScreen(props: { onLogout: () => void }) {
+function AccountScreen(props: { user: SessionUser | null; onLogout: () => void }) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.pageTitle}>Account</Text>
       </View>
       <View style={styles.showCard}>
-        <Text style={styles.showName}>Bobal customer</Text>
+        <Text style={styles.showName}>{accountDisplayName(props.user)}</Text>
         <Pressable style={styles.secondaryButton} onPress={props.onLogout}>
           <Text style={styles.secondaryButtonText}>Sign out</Text>
         </Pressable>
@@ -677,12 +797,14 @@ function LoadingScreen() {
 
 function BackScreen(props: { title: string; onBack: () => void }) {
   return (
-    <SafeAreaView style={styles.safe}>
-      <Pressable onPress={props.onBack} style={styles.backButton}>
-        <Text style={styles.backText}>‹ Back</Text>
-      </Pressable>
-      <Text style={styles.emptyTitle}>{props.title}</Text>
-    </SafeAreaView>
+    <ScreenShell backgroundColor={brand.colors.cream} statusBar="dark" bottom>
+      <View style={styles.detailContent}>
+        <Pressable onPress={props.onBack} style={styles.backButton}>
+          <Text style={styles.backText}>‹ Back</Text>
+        </Pressable>
+        <Text style={styles.emptyTitle}>{props.title}</Text>
+      </View>
+    </ScreenShell>
   );
 }
 
@@ -709,7 +831,7 @@ const styles = StyleSheet.create({
   authSafe: { flex: 1, backgroundColor: brand.colors.teal },
   confirmSafe: { flex: 1, backgroundColor: brand.colors.teal },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  authContent: { padding: 24, paddingTop: 64 },
+  authContent: { padding: 24, paddingTop: 24 },
   wordmark: { color: "white", fontSize: 44, fontWeight: "800", letterSpacing: -3 },
   wordmarkSmall: { color: brand.colors.teal, fontSize: 32, fontWeight: "800", letterSpacing: -2 },
   wordmarkDot: { color: brand.colors.orange },
@@ -810,9 +932,9 @@ const styles = StyleSheet.create({
   optionActive: { borderColor: brand.colors.orange, borderWidth: 2 },
   optionText: { color: brand.colors.teal, fontWeight: "700" },
   optionPrice: { color: brand.colors.teal, fontWeight: "900" },
-  quantityRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
+  quantityRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
   quantityButton: {
-    width: 64,
+    width: 56,
     height: 48,
     borderRadius: 12,
     borderWidth: 1,
@@ -821,7 +943,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  confirmContent: { flex: 1, padding: 24, alignItems: "center", justifyContent: "center" },
+  showtimeLines: { alignSelf: "stretch" },
+  showtimeSummary: { marginTop: 10 },
+  showtimeDate: { color: brand.colors.teal, fontSize: 16, fontWeight: "800" },
+  showtimeTime: { color: "#34433D", fontSize: 14, marginTop: 4 },
+  showtimeOption: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    paddingVertical: 12,
+  },
+  confirmContent: { flex: 1, paddingHorizontal: 24, paddingVertical: 24, justifyContent: "center" },
+  confirmHero: { alignItems: "center" },
   confirmMark: {
     width: 72,
     height: 72,
@@ -842,7 +974,31 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   ticketLabel: { color: "#66736D", fontSize: 12, textTransform: "uppercase" },
-  ticketReference: { color: brand.colors.teal, fontSize: 22, fontWeight: "900", marginTop: 6 },
+  ticketReference: {
+    color: brand.colors.teal,
+    fontSize: 22,
+    fontWeight: "900",
+    marginTop: 6,
+    textAlign: "center",
+  },
+  confirmButton: {
+    alignSelf: "stretch",
+    width: "100%",
+    minHeight: 56,
+    paddingHorizontal: 28,
+    paddingVertical: 16,
+    borderRadius: 999,
+    backgroundColor: brand.colors.orange,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 28,
+  },
+  confirmButtonText: {
+    color: "white",
+    fontWeight: "800",
+    fontSize: 16,
+    textAlign: "center",
+  },
   ticketShow: { color: "#34433D", marginTop: 14 },
   emptyState: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   emptyTitle: { color: brand.colors.teal, fontSize: 22, fontWeight: "800", textAlign: "center" },
