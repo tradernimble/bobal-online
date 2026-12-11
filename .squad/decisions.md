@@ -1281,6 +1281,37 @@ Advisory (not a reject): apps/web/public/downloads/bobal.apk is absent locally (
 
 ---
 
+### 2026-12-11 — Danny: APPROVE: Windows --entry-file override keeps assembleDebug packaging assets/index.android.bundle; debuggableVariants = [] and export:embed are unchanged. Rebuilt bobal.apk matches the claimed hash and contains the bundle. No device was connected, so install was not done.
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/danny-approve-windows-entry-file-override-keeps-assembledebug-packaging-assets-index-a.md
+
+#### 2026-12-11T09-53-24: APPROVE: Windows --entry-file override keeps assembleDebug packaging assets/index.android.bundle; debuggableVariants = [] and export:embed are unchanged. Rebuilt bobal.apk matches the claimed hash and contains the bundle. No device was connected, so install was not done.
+**By:** Danny
+**What:** APPROVE: Windows --entry-file override keeps assembleDebug packaging assets/index.android.bundle; debuggableVariants = [] and export:embed are unchanged. Rebuilt bobal.apk matches the claimed hash and contains the bundle. No device was connected, so install was not done.
+**References:** Basher
+**Why:** Verdict: APPROVE.
+
+Request: fix the Android red screen (Unable to load script / index.android.bundle) by the approved approach, then rebuild and reinstall. Approved approach (Danny APPROVE 2026-12-11, merged): assembleDebug embeds index.android.bundle by debuggableVariants = [] in apps/mobile/android/app/build.gradle, plus expo-asset, no EAS, no Play Store, no apps/web/src edits, no secrets, JDK 17.
+
+Working tree product change is only apps/mobile/android/app/build.gradle (plus Basher history, which is not product). Diff:
+- absoluteEntry is the same node resolveAppEntry(..., android, absolute) call the previous entryFile line already used. Running it from apps/mobile/android prints D:\Nimble\bobal-online\apps\mobile\index.ts, and that file exists (registerRootComponent).
+- entryFile = file(absoluteEntry) is the previous entryFile assignment, only extracted to a variable.
+- extraPackagerArgs = ["--entry-file", absoluteEntry.replace("\\", "/")]. React Native gradle-plugin 0.76.9 BundleHermesCTask.getBundleCommand adds its own --entry-file first (Os.cliPath: relative on Windows, absolute on Linux/Mac) and addAll(extraPackagerArgs) after it. Expo CLI export:embed types --entry-file as String via the arg package, which overwrites on a repeat, so the last value is the one Metro uses. bundleCommand remains "export:embed". debuggableVariants remains []. TaskConfiguration.kt still registers createBundleDebugJsAndAssets when the variant name is not in that list.
+- On Linux CI, cliPath is already absolute and resolveAppEntry absolute is a POSIX path (backslash replace is a no-op), so the repeated flag still points at apps/mobile/index.ts. It does not hardcode a Windows path and does not skip packaging.
+
+APK (not rebuilt by this review):
+- apps/web/public/downloads/bobal.apk and apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk are both 125,956,165 bytes, mtime 2026-12-11T15:17:28+05:30, SHA256 C5B911560942F7FBC5EE5472E585737E8680269DE4ADFE6FA401222748E9F6B9.
+- Zip listing includes assets/index.android.bundle at 963,048 bytes.
+
+Install: no device was connected, so the APK was not installed. That is an environment limit, not a defect in this change, and it does not require a revision.
+
+Decisions held: assembleDebug, debuggableVariants = [], export:embed, package com.bobal.app, copy to apps/web/public/downloads/bobal.apk, no EAS, no Play Store, no apps/web/src edits, no secrets.
+
+---
+
 ## Governance
 
 - All meaningful changes require team consensus
