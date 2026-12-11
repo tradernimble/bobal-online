@@ -23,6 +23,11 @@ set_env API_PORT 3111
 set_env WEB_ORIGIN "https://dev.bobal.online"
 set_env NEXT_PUBLIC_API_URL "https://dev.bobal.online/api/v1"
 set_env EXPO_PUBLIC_API_URL "https://dev.bobal.online/api/v1"
+# Card images request https://dev.bobal.online/uploads/<file>. That public host
+# is also the Next server, so the rewrite must target the API process directly.
+# Using the public origin here makes Next proxy back to itself until nginx
+# returns 400 Request Header Or Cookie Too Large.
+set_env API_ORIGIN "http://127.0.0.1:3111"
 
 if ! grep -q '^JWT_SECRET=.' "$APP_PATH/.env" || grep -q '^JWT_SECRET=.*replace-with' "$APP_PATH/.env"; then
   set_env JWT_SECRET "$(openssl rand -hex 32)"
@@ -48,6 +53,7 @@ export API_PORT=3111
 export WEB_ORIGIN="https://dev.bobal.online"
 export NEXT_PUBLIC_API_URL="https://dev.bobal.online/api/v1"
 export EXPO_PUBLIC_API_URL="https://dev.bobal.online/api/v1"
+export API_ORIGIN="http://127.0.0.1:3111"
 
 pnpm --filter @bobal/api build
 pnpm --filter @bobal/web build
@@ -109,6 +115,18 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 20m;
+
+    # Show cover files are written under apps/api/uploads and served by Nest
+    # at /uploads, outside the /api/v1 prefix. No URI on proxy_pass, so
+    # /uploads/<file> reaches the API unchanged.
+    location /uploads/ {
+        proxy_pass http://127.0.0.1:3111;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 
     location /api/ {
         proxy_pass http://127.0.0.1:3111;

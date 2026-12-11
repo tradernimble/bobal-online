@@ -1190,6 +1190,67 @@ The second command must return an actual template ID and status before registrat
 
 ---
 
+### 2026-12-11T07-52-25: Serve show covers at /uploads via the API, and keep that directory out of rsync --delete.
+**By:** Rusty
+**What:** Serve show covers at /uploads via the API, and keep that directory out of rsync --delete.
+**References:** Rusty, Basher, .github/scripts/vps-deploy.sh, .github/workflows/deploy.yml
+**Why:** Live Upcoming Events cards already request https://dev.bobal.online/uploads/<file> (mediaUrl / imageUrl / coverImageUrl from the catalog). nginx sends /uploads to Next, and Next rewrites that path to the same public host because NEXT_PUBLIC_API_URL is https://dev.bobal.online/api/v1. The proxy loop ends in nginx 400 Request Header Or Cookie Too Large, so the cover never loads. There is no separate API host.
+
+Decision: public cover URLs stay https://dev.bobal.online/uploads/<file>. vps-deploy.sh proxies location /uploads/ to http://127.0.0.1:3111 with no URI on proxy_pass, and sets API_ORIGIN=http://127.0.0.1:3111 before the web build so the Next rewrite targets the API process instead of the public host. deploy.yml rsync --delete excludes apps/api/uploads/ because those files are gitignored and must survive a git deploy.
+
+This does not deploy the VPS. After the next deploy, hit one cover URL: 200 means the file was still on disk; 404 means an earlier rsync wiped it and the show image must be uploaded again in admin.
+
+---
+
+### 2026-12-11T07-56-35: assembleDebug embeds index.android.bundle so the soft-launch APK launches without Metro
+**By:** Basher
+**What:** assembleDebug embeds index.android.bundle so the soft-launch APK launches without Metro
+**References:** apps/mobile/android/app/build.gradle, apps/mobile/package.json, apps/web/public/downloads/README.md
+**Why:** The website debug APK is installed without a Metro server. React Native's Gradle plugin skips JS bundling for debuggableVariants, which defaults to ["debug"], so assembleDebug shipped no assets/index.android.bundle. Native loadScriptFromAssets then throws "Unable to load script" (JSLoader.cpp). apps/mobile/android/app/build.gradle now sets debuggableVariants = []. createBundleDebugJsAndAssets runs Expo export:embed (already bundleCommand) with dev=false, Hermes compiles it, and the debug APK packages index.android.bundle. Rebuild command (JDK 17, ANDROID_HOME set): cd apps/mobile/android && .\gradlew.bat assembleDebug --no-daemon. Metro is not part of this launch path. expo-asset ~11.0.5 is a direct mobile dependency because @expo/metro-config resolves expo-asset/tools/hashAssetFiles from the app root; without it export:embed fails before a bundle exists. This machine has no JDK 17 (only JDK 23 at C:\Program Files\Java\jdk-23) and no Android SDK, and apps/web/public/downloads/bobal.apk is absent (gitignored). The APK was not replaced. CI deploy.yml still runs assembleDebug with JDK 17 and bakes EXPO_PUBLIC_API_URL=https://dev.bobal.online/api/v1; that job will embed the bundle on the next main deploy. A local export:embed smoke test wrote a 2381614-byte JS bundle; hermesc emitted 963048-byte Hermes bytecode (magic c61fbc03). No emulator or adb device was available.
+
+---
+
+### 2026-12-11T08-00-41: APPROVE serving show covers at /uploads via the API on port 3111, and excluding apps/api/uploads/ from rsync --delete.
+**By:** Danny
+**What:** APPROVE serving show covers at /uploads via the API on port 3111, and excluding apps/api/uploads/ from rsync --delete.
+**References:** Rusty, decisions/inbox/rusty-serve-show-covers-at-uploads-via-the-api-and-keep-that-directory-out-of-rsync-de.md, .github/scripts/vps-deploy.sh, .github/workflows/deploy.yml, .github/scripts/upload-routing.test.mjs
+**Why:** APPROVE Rusty's undeployed deploy-script change for missing Upcoming Events covers (Testing, konark, Jatra).
+
+The live catalog already returns /uploads/<file>. nginx currently sends those paths to Next, and Next rewrites them back to https://dev.bobal.online, which loops until nginx returns 400 Request Header Or Cookie Too Large. Nest already serves apps/api/uploads at /uploads on API_PORT.
+
+Checked against the diff:
+- location /uploads/ uses proxy_pass http://127.0.0.1:3111 with no URI, so the /uploads prefix is not stripped. It is before location /.
+- That port is how the API is started: set_env and export API_PORT=3111, main.ts listens on API_PORT, the repo-root .env is loaded from dist, and the existing /api/ proxy and health wait already use 127.0.0.1:3111.
+- export API_ORIGIN=http://127.0.0.1:3111 is before pnpm --filter @bobal/web build. next.config.ts rewrites /uploads to that origin, so a request that still reaches Next does not loop to the public host.
+- rsync --delete excludes apps/api/uploads/ (the directory Nest writes; gitignored contents). --delete-excluded is not set.
+
+node --test .github/scripts/upload-routing.test.mjs passed (2). Those assertions fail if the exclude is removed, if proxy_pass is http://127.0.0.1:3111/ or port 3110, or if the API_ORIGIN export is removed.
+
+No recorded decision conflicts. This change does not deploy. Covers stay broken until the next deploy; a 404 then means an earlier rsync already deleted the file and it must be uploaded again.
+
+Advisory: the test is not referenced by a package test script. Nothing in the request or in decisions.md requires that.
+
+---
+
+### 2026-12-11T08-02-44: APPROVE: assembleDebug now packages index.android.bundle via debuggableVariants = [] plus expo-asset ~11.0.5, so a debug APK loads JS without Metro.
+**By:** Danny
+**What:** APPROVE: assembleDebug now packages index.android.bundle via debuggableVariants = [] plus expo-asset ~11.0.5, so a debug APK loads JS without Metro.
+**References:** Basher
+**Why:** Verdict: APPROVE.
+
+Request: the installed debug APK failed in jniLoadScriptFromAssets / loadScriptFromAssets because index.android.bundle was not in the APK (Metro not running).
+
+Evidence:
+- apps/mobile/android/app/build.gradle sets debuggableVariants = [] inside the existing react {} block. bundleCommand is already export:embed. @react-native/gradle-plugin 0.76.9 TaskConfiguration.kt treats a variant as skip-bundle only when debuggableVariants contains that variant name (default convention is ["debug"] in ReactExtension.kt). An empty list makes isDebuggableVariant false for debug, so assembleDebug registers createBundleDebugJsAndAssets and adds generated/assets/react/debug (index.android.bundle) as an APK asset. Hermes stays on (gradle.properties hermesEnabled=true; the bundle task compiles bytecode). devEnabled is false on that task, which is the right customer bundle.
+- Runtime still matches the red screen. android/gradle.properties has newArchEnabled=false, so launch uses ReactInstanceManager (old bridge). MainApplication.getUseDeveloperSupport() remains BuildConfig.DEBUG. When the packager is down and a bundle loader exists, ReactInstanceManager.recreateReactContextInBackgroundInner falls through to the asset loader. That is the loadScriptFromAssets path. When Metro is running, it still reloads from Metro. Empty debuggableVariants does not turn off local Metro.
+- apps/mobile/package.json adds expo-asset@~11.0.5. Expo 52.0.49 bundledNativeModules.json pins expo-asset to ~11.0.5. Installed package is 11.0.5 and tools/hashAssetFiles.js exists. pnpm-lock.yaml records that direct importer. apps/mobile/node_modules/expo-asset is linked to that package, so export:embed can resolve the hasher from the app root.
+- apps/web/public/downloads/README.md now says assembleDebug embeds the bundle because debuggableVariants is empty and the app loads assets/index.android.bundle without Metro. That matches the plugin and the bridge fallback. It does not claim the binary on disk was rebuilt.
+- Decisions held: still assembleDebug, package com.bobal.app, no EAS, no Play Store, no apps/web/src edits, no secrets, EXPO_PUBLIC_API_URL not changed. .github/workflows/deploy.yml build-apk already runs JDK 17 assembleDebug and copies app-debug.apk to apps/web/public/downloads/bobal.apk, so the next main deploy picks this up.
+
+Advisory (not a reject): apps/web/public/downloads/bobal.apk is absent locally (gitignored). This machine cannot assembleDebug. The red screen remains on already-installed builds until the next CI or JDK-17 assembleDebug. Same working tree also contains unrelated upload-routing edits (.github/scripts/vps-deploy.sh, .github/workflows/deploy.yml, .github/scripts/upload-routing.test.mjs, Rusty history). Those are outside this APK review and do not change the debug-APK path.
+
+---
+
 ## Governance
 
 - All meaningful changes require team consensus
