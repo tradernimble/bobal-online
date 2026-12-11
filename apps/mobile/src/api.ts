@@ -10,16 +10,25 @@ export const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? defaultApiUrl;
 
 const ACCESS_TOKEN_KEY = "bobal.accessToken";
 const REFRESH_TOKEN_KEY = "bobal.refreshToken";
+const USER_KEY = "bobal.user";
+
+export type SessionUser = {
+  id?: string;
+  name?: string | null;
+  email?: string | null;
+  mobile?: string | null;
+  role?: string | null;
+};
 
 export type AuthSession = {
   accessToken: string;
   refreshToken?: string;
-  user?: unknown;
+  user?: SessionUser | null;
 };
 
 export type Show = {
   id: string;
-  name: string;
+  name?: string;
   title?: string;
   description?: string;
   category?: string;
@@ -35,9 +44,12 @@ export type Show = {
 export type Showtime = {
   id: string;
   startsAt?: string;
+  endsAt?: string | null;
   startTime?: string;
+  endTime?: string | null;
   dateTime?: string;
   ticketTypes?: TicketType[];
+  show?: Show;
 };
 
 export type TicketType = {
@@ -92,11 +104,80 @@ export async function saveSession(session: AuthSession) {
   if (session.refreshToken) {
     await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, session.refreshToken);
   }
+  if (session.user) {
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(session.user));
+  }
 }
 
 export async function clearSession() {
   await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
   await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+  await SecureStore.deleteItemAsync(USER_KEY);
+}
+
+function decodeBase64Url(segment: string) {
+  const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+  if (typeof globalThis.atob !== "function") return null;
+  try {
+    return globalThis.atob(padded);
+  } catch {
+    return null;
+  }
+}
+
+function userFromAccessToken(token: string): SessionUser | null {
+  const segment = token.split(".")[1];
+  if (!segment) return null;
+  const decoded = decodeBase64Url(segment);
+  if (!decoded) return null;
+  try {
+    const payload = JSON.parse(decoded) as { sub?: string; email?: string; role?: string };
+    return {
+      id: payload.sub,
+      email: payload.email ?? null,
+      role: payload.role ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function readStoredUser() {
+  const raw = await SecureStore.getItemAsync(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as SessionUser;
+  } catch {
+    return null;
+  }
+}
+
+function profileFrom(user?: SessionUser | null, fromToken?: SessionUser | null) {
+  const name = user?.name?.trim() || fromToken?.name?.trim() || null;
+  const email = user?.email?.trim() || fromToken?.email?.trim() || null;
+  if (!user && !fromToken && !name && !email) return null;
+  return {
+    ...fromToken,
+    ...user,
+    name,
+    email,
+  };
+}
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const stored = await readStoredUser();
+  if (stored?.name?.trim()) return profileFrom(stored);
+  // Name is not in the access token. Refresh returns the user profile once
+  // so an already-signed-in session can show it without a new API route.
+  if (await getRefreshToken()) {
+    const refreshed = await refreshSession();
+    if (refreshed?.user?.name?.trim() || refreshed?.user?.email?.trim()) {
+      return profileFrom(refreshed.user);
+    }
+  }
+  const token = await getAccessToken();
+  return profileFrom(stored, token ? userFromAccessToken(token) : null);
 }
 
 async function refreshSession() {
@@ -161,7 +242,7 @@ export function normalizeSession(body: any): AuthSession | null {
       body?.refreshToken ??
       body?.refresh_token ??
       body?.tokens?.refreshToken,
-    user: body?.user,
+    user: body?.user as SessionUser | undefined,
   };
 }
 
