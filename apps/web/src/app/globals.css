@@ -530,17 +530,18 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .admin-muted { color: #8a938d; font-size: 11px; margin-top: 2px; }
 .admin-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
 
-/* Upcoming-events card strip only. Thin teal thumb, not the default gray bar.
-   Chrome paints native arrow buttons when scrollbar-width is set, so the
+/* Upcoming-events card strip only. A thin, soft teal thumb on a clear track.
+   Nav, admin, and other scrollbars stay on the browser default.
+   Chromium paints native arrow buttons when scrollbar-width is set, so the
    standard properties apply only where the WebKit scrollbar pseudos are absent. */
 @supports not selector(::-webkit-scrollbar) {
   .upcoming-events-scroll {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--teal) 48%, transparent) transparent;
+    scrollbar-color: rgba(1, 65, 66, 0.32) transparent;
   }
 }
 .upcoming-events-scroll::-webkit-scrollbar {
-  height: 6px;
+  height: 8px;
 }
 .upcoming-events-scroll::-webkit-scrollbar-button,
 .upcoming-events-scroll::-webkit-scrollbar-button:single-button,
@@ -552,12 +553,16 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
   width: 0;
   height: 0;
   background: transparent;
+  appearance: none;
 }
-.upcoming-events-scroll::-webkit-scrollbar-track {
+.upcoming-events-scroll::-webkit-scrollbar-track,
+.upcoming-events-scroll::-webkit-scrollbar-track-piece {
   background: transparent;
 }
 .upcoming-events-scroll::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--teal) 48%, transparent);
+  background-color: rgba(1, 65, 66, 0.32);
+  background-clip: padding-box;
+  border: 2px solid transparent;
   border-radius: 999px;
 }
 

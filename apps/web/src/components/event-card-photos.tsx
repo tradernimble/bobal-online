@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-const INTERVAL_MS = 1000;
+const INTERVAL_MS = 3000;
 const SLIDE_MS = 400;
 
 function subscribeReducedMotion(onStoreChange: () => void) {
