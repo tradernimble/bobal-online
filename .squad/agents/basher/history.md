@@ -19,3 +19,9 @@ Agent Basher initialized and ready for work.
 - 2026-12-06: P2 API slice — admin Create/Update DTOs + class-validator; soft-deactivate via PATCH `active` (venue/showtime/ticket-type); CatalogService filters `venue.active`; inbox `basher-p2-admin-dto-discovery.md`. Typecheck + 22 admin/catalog tests green.
 - 2026-12-06: P3 catalog list enrichment — `GET /catalog/shows` adds `startingPricePaise` (min active ticket) + active `showtimes` (startsAt/endsAt); detail also exposes `startingPricePaise`. Batch In() loads (no N+1). Inbox: `basher-p3-catalog-list-enrichment.md`. Typecheck + 7 catalog.service.spec tests green.
 - 2026-12-07: OpenSpec doc sync (advisory #1) — updated main `catalog-discovery` + `admin-catalog` specs for list `startingPricePaise`/active showtimes, soft-deactivate via PATCH `active`, and `venue.active` discovery gate. No product code. Inbox: `basher-openspec-doc-sync.md`. `openspec validate --specs` 7/7.
+
+## 2026-12-11 — debug APK missing JS bundle
+
+- Red screen is native `loadScriptFromAssets` failing because `assembleDebug` skipped bundling (`debuggableVariants` defaulted to `debug`).
+- Fix: `debuggableVariants = []` in `apps/mobile/android/app/build.gradle` so `createBundleDebugJsAndAssets` runs `expo export:embed` and packages `index.android.bundle`. Added direct `expo-asset@~11.0.5` or Metro cannot resolve `hashAssetFiles` from the app root.
+- Could not rebuild `bobal.apk` here: no JDK 17 (JDK 23 only), no Android SDK, no adb device. APK path was already empty (gitignored).

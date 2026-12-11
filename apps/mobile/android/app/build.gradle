@@ -28,10 +28,14 @@ react {
     // codegenDir = file("../../node_modules/@react-native/codegen")
 
     /* Variants */
-    //   The list of variants to that are debuggable. For those we're going to
-    //   skip the bundling of the JS bundle and the assets. By default is just 'debug'.
-    //   If you add flavors like lite, prod, etc. you'll have to list your debuggableVariants.
-    // debuggableVariants = ["liteDebug", "prodDebug"]
+    // Soft-launch APKs are assembleDebug installs. The React Native plugin skips JS
+    // bundling for variants in this list (default: ["debug"]), so the APK has no
+    // index.android.bundle and launch fails in loadScriptFromAssets when Metro is down.
+    // An empty list runs createBundleDebugJsAndAssets: Expo `export:embed` plus Hermes,
+    // and packages assets/index.android.bundle into the debug APK.
+    // Rebuild: JAVA_HOME=JDK 17, ANDROID_HOME set, then
+    //   cd apps/mobile/android && .\gradlew.bat assembleDebug --no-daemon
+    debuggableVariants = []
 
     /* Bundling */
     //   A list containing the node command and its flags. Default is just 'node'.
