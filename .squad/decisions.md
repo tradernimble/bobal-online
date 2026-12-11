@@ -8,6 +8,8 @@
 - **Mobile API integration:** Expo uses the shared `/api/v1` contract, SecureStore token storage, one refresh retry, Razorpay-hosted payment UI, and the shared confirmed-ticket records.
 - **APK soft-launch hosting:** Android APK lives at `apps/web/public/downloads/bobal.apk` (in-repo static). Customer footer links trigger a direct download (`/downloads/bobal.apk` + `download`). APK-only for v1 — no Play Store dual-link. Version/checksum in footer deferred. (2026-12-07: user-confirmed; supersedes CDN/`NEXT_PUBLIC_ANDROID_APK_URL` preference in the recorded plan.)
 - **APK soft-launch artifact:** Real debug APK delivered at `apps/web/public/downloads/bobal.apk` (`com.bobal.app`, `assembleDebug`, ~119.6 MiB; SHA256 `0CE3BC7907BED3C6DD3F44154D1CD060819802915C72C340B05E81FD858B67A8`). Rebuild needs JDK 17 + Android SDK; set non-localhost `EXPO_PUBLIC_API_URL` before distributed installs. (2026-12-07: Basher.)
+- **APK debug JS bundle:** `assembleDebug` sets `debuggableVariants = []` and depends on `expo-asset` ~11.0.5 so the debug APK embeds `assets/index.android.bundle` and launches without Metro. Metro remains available when it is running. (2026-12-11: Basher; Danny APPROVE.)
+- **Show cover uploads:** Public cover URLs stay `https://dev.bobal.online/uploads/<file>`. Deploy proxies `location /uploads/` to `http://127.0.0.1:3111` without stripping the prefix, sets `API_ORIGIN=http://127.0.0.1:3111` before the web build, and excludes `apps/api/uploads/` from `rsync --delete`. (2026-12-11: Rusty; Danny APPROVE.)
 
 ### 2026-12-07 — Basher: Android APK soft-launch build
 
@@ -1190,7 +1192,14 @@ The second command must return an actual template ID and status before registrat
 
 ---
 
-### 2026-12-11T07-52-25: Serve show covers at /uploads via the API, and keep that directory out of rsync --delete.
+### 2026-12-11 — Rusty: Serve show covers at /uploads via the API, and keep that directory out of rsync --delete
+
+- **From:** Rusty
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/rusty-serve-show-covers-at-uploads-via-the-api-and-keep-that-directory-out-of-rsync-de.md
+
+#### 2026-12-11T07-52-25: Serve show covers at /uploads via the API, and keep that directory out of rsync --delete.
 **By:** Rusty
 **What:** Serve show covers at /uploads via the API, and keep that directory out of rsync --delete.
 **References:** Rusty, Basher, .github/scripts/vps-deploy.sh, .github/workflows/deploy.yml
@@ -1202,7 +1211,14 @@ This does not deploy the VPS. After the next deploy, hit one cover URL: 200 mean
 
 ---
 
-### 2026-12-11T07-56-35: assembleDebug embeds index.android.bundle so the soft-launch APK launches without Metro
+### 2026-12-11 — Basher: assembleDebug embeds index.android.bundle so the soft-launch APK launches without Metro
+
+- **From:** Basher
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/basher-assembledebug-embeds-index-android-bundle-so-the-soft-launch-apk-launches-withou.md
+
+#### 2026-12-11T07-56-35: assembleDebug embeds index.android.bundle so the soft-launch APK launches without Metro
 **By:** Basher
 **What:** assembleDebug embeds index.android.bundle so the soft-launch APK launches without Metro
 **References:** apps/mobile/android/app/build.gradle, apps/mobile/package.json, apps/web/public/downloads/README.md
@@ -1210,7 +1226,14 @@ This does not deploy the VPS. After the next deploy, hit one cover URL: 200 mean
 
 ---
 
-### 2026-12-11T08-00-41: APPROVE serving show covers at /uploads via the API on port 3111, and excluding apps/api/uploads/ from rsync --delete.
+### 2026-12-11 — Danny: APPROVE serving show covers at /uploads via the API on port 3111, and excluding apps/api/uploads/ from rsync --delete
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/danny-approve-serving-show-covers-at-uploads-via-the-api-on-port-3111-and-excluding-ap.md
+
+#### 2026-12-11T08-00-41: APPROVE serving show covers at /uploads via the API on port 3111, and excluding apps/api/uploads/ from rsync --delete.
 **By:** Danny
 **What:** APPROVE serving show covers at /uploads via the API on port 3111, and excluding apps/api/uploads/ from rsync --delete.
 **References:** Rusty, decisions/inbox/rusty-serve-show-covers-at-uploads-via-the-api-and-keep-that-directory-out-of-rsync-de.md, .github/scripts/vps-deploy.sh, .github/workflows/deploy.yml, .github/scripts/upload-routing.test.mjs
@@ -1232,7 +1255,14 @@ Advisory: the test is not referenced by a package test script. Nothing in the re
 
 ---
 
-### 2026-12-11T08-02-44: APPROVE: assembleDebug now packages index.android.bundle via debuggableVariants = [] plus expo-asset ~11.0.5, so a debug APK loads JS without Metro.
+### 2026-12-11 — Danny: APPROVE assembleDebug now packages index.android.bundle via debuggableVariants = [] plus expo-asset ~11.0.5, so a debug APK loads JS without Metro
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/danny-approve-assembledebug-now-packages-index-android-bundle-via-debuggablevariants-p.md
+
+#### 2026-12-11T08-02-44: APPROVE: assembleDebug now packages index.android.bundle via debuggableVariants = [] plus expo-asset ~11.0.5, so a debug APK loads JS without Metro.
 **By:** Danny
 **What:** APPROVE: assembleDebug now packages index.android.bundle via debuggableVariants = [] plus expo-asset ~11.0.5, so a debug APK loads JS without Metro.
 **References:** Basher
