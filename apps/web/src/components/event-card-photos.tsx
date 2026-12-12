@@ -1,38 +1,23 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
-const INTERVAL_MS = 3000;
+const INTERVAL_MS = 1000;
 const SLIDE_MS = 400;
 
-function subscribeReducedMotion(onStoreChange: () => void) {
-  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-  media.addEventListener("change", onStoreChange);
-  return () => media.removeEventListener("change", onStoreChange);
-}
-
-function reducedMotionSnapshot() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** Sliding photo strip for one upcoming-event card. One photo stays still. */
+/** Sliding photo strip. One photo stays still. Two or more always auto-advance. */
 export function EventCardPhotos({ urls }: { urls: string[] }) {
-  const reducedMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    reducedMotionSnapshot,
-    () => false,
-  );
   const photos = urls.filter((url) => url.length > 0);
   const count = photos.length;
-  const sliding = count > 1 && !reducedMotion;
-  const slides = sliding ? [...photos, photos[0]] : photos.slice(0, 1);
+  const sliding = count > 1;
+  const slides = sliding ? [...photos, photos[0]] : photos;
   const [index, setIndex] = useState(0);
   const [animate, setAnimate] = useState(true);
   const active = sliding ? index : 0;
 
   useEffect(() => {
     setIndex(0);
-  }, [count, reducedMotion]);
+  }, [count]);
 
   useEffect(() => {
     if (!sliding) return;
@@ -76,7 +61,7 @@ export function EventCardPhotos({ urls }: { urls: string[] }) {
 
   return (
     <div
-      className="absolute inset-0 overflow-hidden"
+      className="event-card-photos absolute inset-0 overflow-hidden"
       data-photo-count={count}
       data-carousel={sliding ? "sliding" : "static"}
     >

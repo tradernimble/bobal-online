@@ -264,6 +264,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  /* Admin galleries with more than one photo must still slide. Scoped to this carousel. */
+  .event-card-photos img { transition-duration: 400ms !important; }
 }
 
 .header-search {
