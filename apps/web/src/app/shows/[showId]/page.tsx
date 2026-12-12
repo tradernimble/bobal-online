@@ -11,6 +11,7 @@ import {
   showTitle,
   type CatalogShow,
 } from "@/lib/api";
+import { EventCardPhotos } from "@/components/event-card-photos";
 import { IconBox, SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { formatShowClock, formatShowDateLong } from "@/lib/show-time";
 
@@ -20,6 +21,15 @@ interface ShowPageProps {
 
 const ctaClass =
   "inline-flex min-h-[61px] w-full items-center justify-center rounded-bobal border-0 bg-bobal-orange px-7 font-poppins text-xl font-bold text-white hover:bg-[#e4570c]";
+
+/** Same catalog list as the home cards. Empty mediaUrls falls back to one still image. */
+function showPhotos(show: CatalogShow, fallback: string) {
+  const gallery = (show.mediaUrls ?? [])
+    .map((url) => mediaSrc(url))
+    .filter((url) => url.length > 0);
+  if (gallery.length > 0) return gallery;
+  return [mediaSrc(show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl, fallback)];
+}
 
 export default async function ShowPage({ params }: ShowPageProps) {
   const { showId } = await params;
@@ -74,7 +84,7 @@ export default async function ShowPage({ params }: ShowPageProps) {
         ? formatPaise(ticketPricePaise)
         : formatPrice(firstTicket?.price ?? show.startingPrice);
   const showDate = firstSlot?.startsAt ?? firstSlot?.dateTime;
-  const media = mediaSrc(show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl, "/figma/upcoming-main.png");
+  const photos = showPhotos(show, "/figma/upcoming-main.png");
   const relatedCards = related
     .filter((item) => item.id !== show.id)
     .slice(0, 4)
@@ -111,9 +121,8 @@ export default async function ShowPage({ params }: ShowPageProps) {
       />
 
       <section className="mx-auto grid max-w-content grid-cols-1 items-start gap-10 px-[7%] py-10 md:grid-cols-[0.95fr_1.05fr]">
-        <div className="min-h-[480px] overflow-hidden rounded-[18px] bg-[#0a2c2c]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="block min-h-[480px] w-full object-cover" src={media} alt="" />
+        <div className="relative min-h-[480px] overflow-hidden rounded-[18px] bg-[#0a2c2c]">
+          <EventCardPhotos urls={photos} />
         </div>
         <div>
           <h1 className="m-0 mb-[18px] font-poppins text-[clamp(36px,4vw,56px)] font-bold leading-[1.05] tracking-tight text-bobal-teal">

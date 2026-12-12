@@ -35,8 +35,8 @@ export type Show = {
   city?: string;
   venueName?: string;
   venue?: { name?: string; address?: string; city?: { name?: string } };
-  startingPrice?: number;
-  minPrice?: number;
+  /** Minimum active ticket price in paise, as a decimal string. Null when none. */
+  startingPricePaise?: string | number | null;
   showtimes?: Showtime[];
   published?: boolean;
 };
