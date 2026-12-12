@@ -33,3 +33,7 @@ JDK 17 was missing (only JDK 23). Installed Temurin 17.0.21.1 at `C:\Program Fil
 `assembleDebug` first failed because Windows `cliPath()` passes `--entry-file index.ts`, and Expo Metro's server root is the pnpm workspace, so it looked for `./index.ts` at the repo root. Linux CI already passes an absolute path. `apps/mobile/android/app/build.gradle` now repeats `--entry-file` with the absolute `index.ts` path (`arg` keeps the last one). `debuggableVariants = []` is unchanged.
 
 Result: `app-debug.apk` 125,956,165 bytes, contains `assets/index.android.bundle` (uncompressed 963,048). Copied to `apps/web/public/downloads/bobal.apk`. No adb device and no AVD, so the phone was not updated.
+
+## 2026-12-12 — retry a flaky debug APK build once
+
+Deploy job build-apk step "Build debug APK" exited after about 40s on a fresh runner (run 48964117692, SHA c8da7ff). The same SHA shape succeeded on rerun (run 48954816249, c7515ff, attempt 2). One retry of `./gradlew assembleDebug --no-daemon --stacktrace` after a 15s sleep is now in `.github/workflows/deploy.yml`. The first failure sits inside `if !` so `set -euo pipefail` does not abort before the retry; a second failure fails the step. Fast-forwarded f54488f037fdfbb10348584f15894586f3209d0d onto main (c8da7ff..f54488f). Architectures, signing, debuggableVariants, and the deploy job were left unchanged. The Actions run starts after the push and was not checked here.

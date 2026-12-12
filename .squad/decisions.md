@@ -1550,6 +1550,103 @@ Advisory (not required): because the slides are out of flow, the well stays at t
 
 ---
 
+### 2026-12-12 — Basher: Web carousel is already on origin/main; Deploy succeeded. No second push
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/basher-web-carousel-is-already-on-origin-main-deploy-succeeded-no-second-push.md
+
+#### 2026-12-12T09-52-54: Web carousel is already on origin/main; Deploy succeeded. No second push.
+**By:** Basher
+**What:** Web carousel is already on origin/main; Deploy succeeded. No second push.
+**References:** e99a6c3, 949580e, c7515ff, 753b403, 6a5adce
+**Why:** Fetched origin. The brief assumed origin/main was e460373 without apps/web/src/components/event-card-photos.tsx. ls-remote shows refs/heads/main is c7515ff535c0a3095fe733fc52e6ed57cd670abf (Merge pull request #10, 2026-12-12T14:24:58+05:30). That history already contains e99a6c3 (EventCardPhotos, home cards, scrollbar) and 949580e (show-detail hero uses EventCardPhotos). git grep on origin/main confirms the component and apps/web/src/app/shows/[showId]/page.tsx usage. It also already contains mobile commits 753b403 and 6a5adce via PR #9 and PR #10. Did not cherry-pick again, did not merge fix/mobile-showtime-account-ui again, and did not force-push to strip mobile. Primary checkout stayed on fix/mobile-showtime-account-ui at 949580e. Deploy workflow (.github/workflows/deploy.yml, push to main) run 48954816249 for c7515ff completed success: https://github.com/tradernimble/bobal-online/actions/runs/48954816249
+
+---
+
+### 2026-12-12 — Linus: Multi-photo carousels always slide, including under reduced motion
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/linus-multi-photo-carousels-always-slide-including-under-reduced-motion.md
+
+#### 2026-12-12T10-17-45: Multi-photo carousels always slide, including under reduced motion
+**By:** Linus
+**What:** Multi-photo carousels always slide, including under reduced motion
+**References:** Linus, apps/web/src/components/event-card-photos.tsx, apps/web/src/app/globals.css, 2026-12-11 home event-card carousel
+**Why:** Replaces the 2026-12-11 rule that prefers-reduced-motion keeps only the first photo.
+
+When a show has two or more catalog photos, home event cards and the booking hero auto-advance every INTERVAL_MS 1000 (translateX, 400ms ease-out, loop by cloning the first slide, pause while document.visibilityState is hidden). A single photo stays still. EventCardPhotos does not read prefers-reduced-motion.
+
+The site-wide reduced-motion rule in globals.css still sets transition-duration to .01ms. Only images inside .event-card-photos are exempt (400ms), so the slide still runs on a reduced-motion machine. No API, admin, or mobile change.
+
+---
+
+### 2026-12-12 — Linus: Photo carousel interval stays 3 seconds while always sliding
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/linus-photo-carousel-interval-stays-3-seconds-while-always-sliding.md
+
+#### 2026-12-12T10-23-36: Photo carousel interval stays 3 seconds while always sliding
+**By:** Linus
+**What:** Photo carousel interval stays 3 seconds while always sliding
+**References:** Linus, apps/web/src/components/event-card-photos.tsx, 8c98975
+**Why:** Corrects the interval in the 2026-12-12 always-slide decision. origin/main and the live site already advance every 3 seconds (INTERVAL_MS 3000). Multi-photo home cards and the booking hero still always auto-advance when count > 1, including under prefers-reduced-motion. The .event-card-photos 400ms exemption stays. A single photo stays still.
+
+---
+
+### 2026-12-12 — Danny: APPROVE Linus photo carousel always slides under reduced motion at 3000ms (8c98975, 89762fd)
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/danny-approve-linus-photo-carousel-always-slides-under-reduced-motion-at-3000ms-8c9897.md
+
+#### 2026-12-12T10-26-46: APPROVE Linus photo carousel always slides under reduced motion at 3000ms (8c98975, 89762fd).
+**By:** Danny
+**What:** APPROVE Linus photo carousel always slides under reduced motion at 3000ms (8c98975, 89762fd).
+**References:** Linus, 8c98975, 89762fd, origin/fix/photo-carousel-always-slide
+**Why:** Verdict: APPROVE. Branch origin/fix/photo-carousel-always-slide (commits 8c98975, 89762fd). Diff origin/main...origin/fix/photo-carousel-always-slide. Not merged.
+
+Request supersedes the 2026-12-11 home-carousel and 2026-12-12 show-detail decisions that kept the first photo still under prefers-reduced-motion and advanced every 1 second. Those two rules are replaced for the shared EventCardPhotos carousel only. The upcoming-events scrollbar decision is unchanged.
+
+1. Two or more photos always auto-advance; one stays still. apps/web/src/components/event-card-photos.tsx sets sliding = count > 1 and drops the prefers-reduced-motion subscription. The interval effect returns immediately when !sliding. A single photo keeps active at 0 and transition "none". Home (apps/web/src/app/page.tsx) and the booking hero (apps/web/src/app/shows/[showId]/page.tsx) already render EventCardPhotos on origin/main; neither file is in the diff, so both get the change.
+
+2. Interval stays 3000ms. Tip and origin/main both set INTERVAL_MS = 3000. 8c98975 had set 1000; 89762fd restored 3000. The three-dot diff does not leave the interval at 1000.
+
+3. Slide stays translateX at 400ms and still runs under reduced motion. The img style is transform translateX with transition transform ${SLIDE_MS}ms ease-out (SLIDE_MS = 400). apps/web/src/app/globals.css keeps *, *::before, *::after { transition-duration: .01ms !important; } inside @media (prefers-reduced-motion: reduce) and adds only .event-card-photos img { transition-duration: 400ms !important; } in that same block. The transition is on the img, and (0, 1, 1) !important beats the universal selector.
+
+4. No API, admin, or mobile changes. The diff is only apps/web/src/app/globals.css and apps/web/src/components/event-card-photos.tsx.
+
+Advisory (not required): the CSS comment says "Admin galleries"; the class is the customer home card and booking hero.
+
+---
+
+### 2026-12-12 — Basher: Fast-forwarded origin/main to 89762fd so dev.bobal.online will deploy the always-slide carousel. Deploy has not finished
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/basher-fast-forwarded-origin-main-to-89762fd-so-dev-bobal-online-will-deploy-the-always.md
+
+#### 2026-12-12T10-30-59: Fast-forwarded origin/main to 89762fd so dev.bobal.online will deploy the always-slide carousel. Deploy has not finished.
+**By:** Basher
+**What:** Fast-forwarded origin/main to 89762fd so dev.bobal.online will deploy the always-slide carousel. Deploy has not finished.
+**References:** origin/fix/photo-carousel-always-slide, 89762fd9e9d86b80aeb5d7f09faf3790b936003b, https://github.com/tradernimble/bobal-online/actions/runs/48963288574, Danny
+**Why:** Danny approved origin/fix/photo-carousel-always-slide at 89762fd9e9d86b80aeb5d7f09faf3790b936003b against origin/main c7515ff535c0a3095fe733fc52e6ed57cd670abf. The diff is only apps/web/src/components/event-card-photos.tsx and apps/web/src/app/globals.css. Multi-photo carousels always slide every 3000ms, including when prefers-reduced-motion is reduce.
+
+Push result: fast-forward, no force. origin/main moved c7515ff..89762fd via `git push origin 89762fd9e9d86b80aeb5d7f09faf3790b936003b:refs/heads/main`. Local checkout stayed on fix/mobile-showtime-account-ui. Local branch main was not moved (it does not track origin/main).
+
+git ls-remote origin refs/heads/main is 89762fd9e9d86b80aeb5d7f09faf3790b936003b. That commit contains `const INTERVAL_MS = 3000` and `const sliding = count > 1` in apps/web/src/components/event-card-photos.tsx.
+
+Workflow: https://github.com/tradernimble/bobal-online/actions/runs/48963288574 (Deploy, push, head SHA 89762fd). Polled four times from 2026-12-12T10:28:39Z through 2026-12-12T10:30:43Z. Run status remained in_progress. Job build-apk was in_progress the whole time (started 2026-12-12T10:28:09Z). The deploy job had not started and has not finished. deploy.yml runs deploy only after build-apk, so https://dev.bobal.online will not update until that job completes. Did not SSH to the VPS.
+
+---
+
 ## Governance
 
 - All meaningful changes require team consensus
