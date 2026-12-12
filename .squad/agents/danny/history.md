@@ -1,0 +1,1 @@
+- 2026-12-12: APPROVE 6a5adce mobile home startingPricePaise (omit null; drop .00) and UTC wall-clock showtimes on picker, checkout, and bookings.
