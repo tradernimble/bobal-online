@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const INTERVAL_MS = 1000;
+const INTERVAL_MS = 3000;
 const SLIDE_MS = 400;
 
 /** Sliding photo strip. One photo stays still. Two or more always auto-advance. */
