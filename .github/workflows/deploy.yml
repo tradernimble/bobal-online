@@ -82,7 +82,11 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace; then
+            echo "Build debug APK failed; retrying assembleDebug once after 15 seconds."
+            sleep 15
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Stage APK for web download
         run: |
