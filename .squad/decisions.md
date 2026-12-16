@@ -1647,6 +1647,52 @@ Workflow: https://github.com/tradernimble/bobal-online/actions/runs/48963288574 
 
 ---
 
+### 2026-12-12 — Basher: Retry assembleDebug once in Deploy so a ~40s runner flake does not skip deploy
+
+- **From:** Basher (Platform Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/basher-retry-assembledebug-once-in-deploy-so-a-40s-runner-flake-does-not-skip-deploy.md
+
+#### 2026-12-12T10-48-35: Retry assembleDebug once in Deploy so a ~40s runner flake does not skip deploy
+**By:** Basher
+**What:** Retry assembleDebug once in Deploy so a ~40s runner flake does not skip deploy
+**References:** .github/workflows/deploy.yml, https://github.com/tradernimble/bobal-online/actions/runs/48964117692
+**Why:** The Deploy workflow's Build debug APK step (./gradlew assembleDebug --no-daemon --stacktrace in apps/mobile/android) has been exiting 1 after about 40 seconds on a fresh runner. The same SHA succeeds on rerun (run 48954816249 attempt 1 failed at ~42s on c7515ff; attempt 2 succeeded at ~168s). Run 48964117692 on c8da7ff failed the same way, so later steps were skipped and deploy never ran. The tree difference from the previous green deploy was only .squad/agents/danny/history.md.
+
+Choice: in .github/workflows/deploy.yml only, if the first assembleDebug exits non-zero, print a clear line, sleep 15 seconds, and run it once more. set -euo pipefail stays in effect: the first failure is inside `if !` so it does not abort before the retry; a second failure fails the step. Architectures, signing, debuggableVariants, and the deploy job are unchanged.
+
+This ships on main with a fast-forward push because this app's Deploy workflow runs only on push to main. The Squad npm dev/main branching model does not apply here. No pull request.
+
+---
+
+### 2026-12-12 — Danny: APPROVE: one assembleDebug retry in Deploy after a 15s wait (f54488f).
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/danny-approve-one-assembledebug-retry-in-deploy-after-a-15s-wait-f54488f.md
+
+#### 2026-12-12T10-51-37: APPROVE: one assembleDebug retry in Deploy after a 15s wait (f54488f).
+**By:** Danny
+**What:** APPROVE: one assembleDebug retry in Deploy after a 15s wait (f54488f).
+**References:** Basher
+**Why:** Verdict: APPROVE.
+
+Artifact: commit f54488f037fdfbb10348584f15894586f3209d0d on origin/main (worktree D:\Nimble\bobal-online\.worktrees\apk-retry). Diff vs c8da7ff is only the Build debug APK step in .github/workflows/deploy.yml.
+
+Request: solve Deploy / build-apk on main at c8da7ff (run 48964117692, job 150599868261), where ./gradlew assembleDebug exited 1 after ~41s and deploy never ran. The same early exit happened on run 48954816249 attempt 1 (~42s) and a fresh attempt 2 succeeded (~168s). The previous green deploy of essentially the same product tree (89762fd) built the APK in ~176s. Logs are admin-only.
+
+The step now runs assembleDebug once, and on non-zero exit prints a clear line, sleeps 15 seconds, and runs assembleDebug once more. set -euo pipefail stays. The first failure is inside `if !`, so the shell does not abort before the retry. A second failure is not conditional, so the step still fails and the deploy job (needs: build-apk) still does not run. chmod +x ./gradlew, working-directory apps/mobile/android, --no-daemon --stacktrace, signing, debuggableVariants, and the deploy job are unchanged.
+
+Decisions held: debug soft-launch stays assembleDebug, JDK 17, copy app-debug.apk to apps/web/public/downloads/bobal.apk, no keystore, debuggableVariants = [] untouched (2026-12-07 APK artifact; 2026-12-11 Danny APPROVE). Basher's 2026-12-12 inbox decision specifies this exact one-retry shape. The committed file matches it.
+
+Advisory (not required): the successful recovery evidence is a fresh Actions attempt on a new runner, not a same-runner retry after 15 seconds. If a future 40s failure is a stuck Gradle lock or a poisoned workspace, this retry may fail the same way. Neither the request nor the recorded decisions require a clean, --stop, or a new runner.
+
+No revision. Author under review: Basher.
+
+---
+
 ## Governance
 
 - All meaningful changes require team consensus

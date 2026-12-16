@@ -37,3 +37,7 @@ Result: `app-debug.apk` 125,956,165 bytes, contains `assets/index.android.bundle
 ## 2026-12-12 — retry a flaky debug APK build once
 
 Deploy job build-apk step "Build debug APK" exited after about 40s on a fresh runner (run 48964117692, SHA c8da7ff). The same SHA shape succeeded on rerun (run 48954816249, c7515ff, attempt 2). One retry of `./gradlew assembleDebug --no-daemon --stacktrace` after a 15s sleep is now in `.github/workflows/deploy.yml`. The first failure sits inside `if !` so `set -euo pipefail` does not abort before the retry; a second failure fails the step. Fast-forwarded f54488f037fdfbb10348584f15894586f3209d0d onto main (c8da7ff..f54488f). Architectures, signing, debuggableVariants, and the deploy job were left unchanged. The Actions run starts after the push and was not checked here.
+
+## 2026-12-16 — Profile API
+
+Added GET and PATCH /api/v1/auth/me on feat/web-profile-and-tickets. Both require the bearer access token and load the caller by id. PATCH accepts email and/or mobile only. A new access token is signed only when the email value changes; the shared refresh hash is left alone so web and mobile keep the same refresh token. name is not stored. Duplicate email or mobile returns 409 "Email or mobile already registered". Did not commit.
