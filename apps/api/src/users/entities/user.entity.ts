@@ -19,8 +19,8 @@ export class User {
   @Column({ type: "varchar", length: 255, unique: true })
   email!: string;
 
-  @Column({ type: "varchar", length: 32, unique: true })
-  mobile!: string;
+  @Column({ type: "varchar", length: 32, unique: true, nullable: true })
+  mobile!: string | null;
 
   @Column({ type: "varchar", length: 255 })
   name!: string;
