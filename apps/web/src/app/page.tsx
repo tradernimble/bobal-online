@@ -9,6 +9,7 @@ import {
   showTitle,
   type CatalogShow,
 } from "@/lib/api";
+import { EventCardPhotos } from "@/components/event-card-photos";
 import { SiteFooter, SiteHeader, figmaContainer } from "@/components/site-chrome";
 
 interface HomePageProps {
@@ -52,6 +53,15 @@ function categoryTag(category?: string) {
 
 function showMedia(show: CatalogShow, fallback: string) {
   return mediaSrc(show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl, fallback);
+}
+
+/** Gallery already returned by the catalog. The first entry is the card image. */
+function showPhotos(show: CatalogShow, fallback: string) {
+  const gallery = (show.mediaUrls ?? [])
+    .map((url) => mediaSrc(url))
+    .filter((url) => url.length > 0);
+  if (gallery.length > 0) return gallery;
+  return [showMedia(show, fallback)];
 }
 
 function startingPriceCopy(show?: CatalogShow) {
@@ -163,7 +173,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             <div
               className={
                 upcomingScrolls
-                  ? "mt-[62px] flex flex-nowrap items-stretch gap-6 overflow-x-auto pb-4"
+                  ? "upcoming-events-scroll mt-[62px] flex flex-nowrap items-stretch gap-6 overflow-x-auto pb-4"
                   : "mt-[62px] flex items-stretch gap-6 max-lg:flex-col"
               }
             >
@@ -267,8 +277,7 @@ function UpcomingEventCard({ show, cityValue }: { show: CatalogShow; cityValue: 
   return (
     <article className="flex h-[462px] overflow-hidden rounded-bobal-card bg-bobal-teal text-white shadow-[0_0_6px_rgba(0,0,0,0.5)] max-lg:h-auto max-lg:flex-col">
       <div className="relative w-[47%] shrink-0 overflow-hidden max-lg:h-[240px] max-lg:w-full">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="absolute inset-0 size-full object-cover" src={showMedia(show, "/figma/hero-feature.png")} alt="" />
+        <EventCardPhotos urls={showPhotos(show, "/figma/hero-feature.png")} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col px-5 py-6">
         <h3 className="m-0 line-clamp-2 font-poppins text-[28px] font-bold leading-9 tracking-normal text-white">

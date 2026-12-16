@@ -19,3 +19,17 @@ Agent Basher initialized and ready for work.
 - 2026-12-06: P2 API slice — admin Create/Update DTOs + class-validator; soft-deactivate via PATCH `active` (venue/showtime/ticket-type); CatalogService filters `venue.active`; inbox `basher-p2-admin-dto-discovery.md`. Typecheck + 22 admin/catalog tests green.
 - 2026-12-06: P3 catalog list enrichment — `GET /catalog/shows` adds `startingPricePaise` (min active ticket) + active `showtimes` (startsAt/endsAt); detail also exposes `startingPricePaise`. Batch In() loads (no N+1). Inbox: `basher-p3-catalog-list-enrichment.md`. Typecheck + 7 catalog.service.spec tests green.
 - 2026-12-07: OpenSpec doc sync (advisory #1) — updated main `catalog-discovery` + `admin-catalog` specs for list `startingPricePaise`/active showtimes, soft-deactivate via PATCH `active`, and `venue.active` discovery gate. No product code. Inbox: `basher-openspec-doc-sync.md`. `openspec validate --specs` 7/7.
+
+## 2026-12-11 — debug APK missing JS bundle
+
+- Red screen is native `loadScriptFromAssets` failing because `assembleDebug` skipped bundling (`debuggableVariants` defaulted to `debug`).
+- Fix: `debuggableVariants = []` in `apps/mobile/android/app/build.gradle` so `createBundleDebugJsAndAssets` runs `expo export:embed` and packages `index.android.bundle`. Added direct `expo-asset@~11.0.5` or Metro cannot resolve `hashAssetFiles` from the app root.
+- Could not rebuild `bobal.apk` here: no JDK 17 (JDK 23 only), no Android SDK, no adb device. APK path was already empty (gitignored).
+
+## 2026-12-11 — Windows assembleDebug embeds the bundle
+
+JDK 17 was missing (only JDK 23). Installed Temurin 17.0.21.1 at `C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot` and used it as JAVA_HOME for the build only. Android SDK was missing; installed cmdline-tools 19.0 plus platform-tools, platforms;android-35, build-tools;35.0.0, and ndk;26.1.10909125 under `%LOCALAPPDATA%\Android\Sdk`. CMake 3.22.1 was pulled in by the native build.
+
+`assembleDebug` first failed because Windows `cliPath()` passes `--entry-file index.ts`, and Expo Metro's server root is the pnpm workspace, so it looked for `./index.ts` at the repo root. Linux CI already passes an absolute path. `apps/mobile/android/app/build.gradle` now repeats `--entry-file` with the absolute `index.ts` path (`arg` keeps the last one). `debuggableVariants = []` is unchanged.
+
+Result: `app-debug.apk` 125,956,165 bytes, contains `assets/index.android.bundle` (uncompressed 963,048). Copied to `apps/web/public/downloads/bobal.apk`. No adb device and no AVD, so the phone was not updated.

@@ -1,19 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiRequest, persistSession, type AuthSession } from "@/lib/api";
+import { apiRequest, getApiUrl, persistSession, type AuthSession } from "@/lib/api";
 
 interface AuthFormProps {
   mode: "signin" | "signup";
+}
+
+/** Relative return path only. Absolute and protocol-relative URLs are dropped. */
+function safeReturnPath(value: string | null): string | null {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+}
+
+function socialStartHref(provider: "google" | "facebook", returnPath: string | null) {
+  const href = getApiUrl(`auth/${provider}`);
+  if (!returnPath) return href;
+  const joiner = href.includes("?") ? "&" : "?";
+  return `${href}${joiner}next=${encodeURIComponent(returnPath)}`;
 }
 
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [returnPath, setReturnPath] = useState<string | null>(null);
   const registering = mode === "signup";
+
+  useEffect(() => {
+    setReturnPath(safeReturnPath(new URLSearchParams(window.location.search).get("next")));
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,8 +58,8 @@ export function AuthForm({ mode }: AuthFormProps) {
         refreshToken: normalized.refreshToken,
         user: normalized.user,
       });
-      const next = new URLSearchParams(window.location.search).get("next");
-      router.push(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
+      const next = safeReturnPath(new URLSearchParams(window.location.search).get("next"));
+      router.push(next ?? "/");
       router.refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to complete sign in.");
@@ -93,6 +111,19 @@ export function AuthForm({ mode }: AuthFormProps) {
             {pending ? "Please wait…" : registering ? "Create account" : "Sign in"}
           </button>
         </form>
+        <p className="auth-switch">or</p>
+        <div className="mt-3 grid gap-3">
+          <a
+            className="secondary-button inline-flex w-full items-center justify-center"
+            style={{ color: "#014142", borderColor: "#014142" }}
+            href={socialStartHref("google", returnPath)}
+          >
+            Continue with Google
+          </a>
+          <a className="primary-button form-submit" href={socialStartHref("facebook", returnPath)}>
+            Continue with Facebook
+          </a>
+        </div>
         <p className="auth-switch">
           {registering ? "Already have an account?" : "New to Bobal?"}{" "}
           <Link href={registering ? "/signin" : "/signup"}>

@@ -8,6 +8,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./brand.css": "./brand.css"
+    "./brand.css": "./brand.css",
+    "./ticket-qr": "./ticket-qr.cjs"
   }
 }

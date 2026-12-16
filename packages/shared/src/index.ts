@@ -1,3 +1,5 @@
+export { formatShowtime, ticketQrText, type TicketDetails } from "../ticket-qr.cjs";
+
 export const brand = {
   colors: {
     teal: "#012626",

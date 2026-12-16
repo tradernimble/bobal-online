@@ -48,6 +48,9 @@ cd apps/mobile
 npx expo prebuild --platform android --clean
 
 # 3. Build the debug APK (one shell only — no parallel --stop)
+# assembleDebug embeds the JS bundle. apps/mobile/android/app/build.gradle sets
+# debuggableVariants = [], so Gradle runs Expo `export:embed` and packages
+# assets/index.android.bundle. The installed app loads that file without Metro.
 cd android
 .\gradlew.bat assembleDebug --no-daemon
 

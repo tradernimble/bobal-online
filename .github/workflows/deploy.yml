@@ -82,7 +82,11 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace; then
+            echo "Build debug APK failed; retrying assembleDebug once after 15 seconds."
+            sleep 15
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Stage APK for web download
         run: |
@@ -150,6 +154,7 @@ jobs:
           test -n "$VPS_APP_DIR"
           port="${VPS_PORT:-22}"
           ssh -p "$port" -o StrictHostKeyChecking=yes "${VPS_USER}@${VPS_HOST}" "mkdir -p $(printf '%q' "$VPS_APP_DIR")"
+          # apps/api/uploads is gitignored. Excluding it keeps --delete from wiping show images.
           rsync -az --delete \
             --exclude .git \
             --exclude node_modules \
@@ -157,6 +162,7 @@ jobs:
             --exclude '.env.*' \
             --exclude apps/api/dist \
             --exclude apps/web/.next \
+            --exclude apps/api/uploads/ \
             --exclude .expo \
             --exclude apps/mobile/android/app/build \
             --exclude apps/mobile/android/.gradle \

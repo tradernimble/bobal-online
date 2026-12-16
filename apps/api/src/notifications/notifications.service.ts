@@ -16,7 +16,10 @@ export class NotificationsService {
   ) {}
 
   async sendBookingConfirmation(bookingId: string) {
-    const booking = await this.bookings.findOne({ where: { id: bookingId }, relations: ["showtime", "showtime.show", "showtime.show.venue"] });
+    const booking = await this.bookings.findOne({
+      where: { id: bookingId },
+      relations: ["showtime", "showtime.show", "showtime.show.venue", "ticketType"],
+    });
     if (!booking) throw new NotFoundException("Booking not found");
     if (booking.status !== BookingStatus.CONFIRMED) throw new BadRequestException("Booking is not confirmed");
     await Promise.all([
@@ -51,11 +54,12 @@ export class NotificationsService {
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || process.env.SMTP_PASSWORD } : undefined,
       });
       const show = booking.showtime.show;
-      const email = buildBookingConfirmationEmail({
+      const email = await buildBookingConfirmationEmail({
         showTitle: show.title,
         venueName: show.venue.name,
         startsAt: booking.showtime.startsAt,
         ticketReference: booking.ticketReference || "",
+        ticketTypeName: booking.ticketType?.name,
         quantity: booking.quantity,
         totalPaise: booking.totalPaise,
         attendeeName: booking.attendeeName,
@@ -66,6 +70,7 @@ export class NotificationsService {
         subject: email.subject,
         text: email.text,
         html: email.html,
+        attachments: email.attachments,
       });
       log.status = NotificationStatus.SENT;
       log.fromAddress = from;

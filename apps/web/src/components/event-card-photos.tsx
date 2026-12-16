@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+const INTERVAL_MS = 3000;
+const SLIDE_MS = 400;
+
+/** Sliding photo strip. One photo stays still. Two or more always auto-advance. */
+export function EventCardPhotos({ urls }: { urls: string[] }) {
+  const photos = urls.filter((url) => url.length > 0);
+  const count = photos.length;
+  const sliding = count > 1;
+  const slides = sliding ? [...photos, photos[0]] : photos;
+  const [index, setIndex] = useState(0);
+  const [animate, setAnimate] = useState(true);
+  const active = sliding ? index : 0;
+
+  useEffect(() => {
+    setIndex(0);
+  }, [count]);
+
+  useEffect(() => {
+    if (!sliding) return;
+    let timer = 0;
+    const stop = () => window.clearInterval(timer);
+    const start = () => {
+      stop();
+      if (document.visibilityState === "hidden") return;
+      timer = window.setInterval(() => {
+        setIndex((current) => (current >= count ? current : current + 1));
+      }, INTERVAL_MS);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") stop();
+      else start();
+    };
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [count, sliding]);
+
+  useEffect(() => {
+    if (!sliding || index < count) return;
+    const snap = window.setTimeout(() => {
+      setAnimate(false);
+      setIndex(0);
+    }, SLIDE_MS);
+    return () => window.clearTimeout(snap);
+  }, [index, count, sliding]);
+
+  useEffect(() => {
+    if (animate) return;
+    const frame = window.requestAnimationFrame(() => setAnimate(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [animate]);
+
+  if (slides.length === 0) return null;
+
+  return (
+    <div
+      className="event-card-photos absolute inset-0 overflow-hidden"
+      data-photo-count={count}
+      data-carousel={sliding ? "sliding" : "static"}
+    >
+      {slides.map((src, slideIndex) => (
+        <img
+          key={`${src}-${slideIndex}`}
+          src={src}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 size-full object-cover"
+          style={{
+            transform: `translateX(${(slideIndex - active) * 100}%)`,
+            transition: animate && sliding ? `transform ${SLIDE_MS}ms ease-out` : "none",
+          }}
+        />
+      ))}
+    </div>
+  );
+}

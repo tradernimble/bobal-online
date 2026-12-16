@@ -22,7 +22,11 @@ The system SHALL send an email confirmation to the booking contact email when bo
 
 #### Scenario: Email after confirmation
 - **WHEN** booking confirmation notifications are triggered for a booking with a usable email
-- **THEN** the system sends an email that includes show name, venue, date/time, ticket reference, quantity, and amount paid
+- **THEN** the system sends an email that includes show name, venue, date/time, ticket reference, quantity, amount paid, and a scannable QR code whose payload is the customer ticket text (heading "Bobal ticket", ticket reference, show, ticket type and quantity, venue, and showtime)
+
+#### Scenario: Email ticket QR
+- **WHEN** a booking confirmation email is sent
+- **THEN** the message includes an inline QR image whose encoded text is the same multi-line customer ticket text used on the customer ticket (heading "Bobal ticket", ticket reference, show, ticket type and quantity, venue, and showtime)
 
 #### Scenario: Missing email
 - **WHEN** booking confirmation notifications are triggered without a usable email address
