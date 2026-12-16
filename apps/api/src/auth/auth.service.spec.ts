@@ -1,4 +1,4 @@
-import { ConflictException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import * as bcrypt from "bcryptjs";
 import { AuthService } from "./auth.service";
@@ -136,5 +136,165 @@ describe("AuthService", () => {
     expect(user.refreshTokenHash).toBe(createHash("sha256").update(second.refreshToken).digest("hex"));
     expect(user.refreshTokenHash).not.toBe(firstHash);
     expect(second.user).toEqual(first.user);
+  });
+
+  function profileFixture() {
+    const me = {
+      id: "user-1",
+      name: "Asha",
+      email: "customer@example.com",
+      mobile: "9999999999" as string | null,
+      role: UserRole.CUSTOMER,
+      passwordHash: "hashed-password",
+      refreshTokenHash: "refresh-hash-unchanged",
+      refreshExpiresAt: new Date("2030-01-01T00:00:00.000Z"),
+    };
+    const other = {
+      id: "user-2",
+      name: "Other",
+      email: "taken@example.com",
+      mobile: "8888888888",
+      role: UserRole.CUSTOMER,
+    };
+    const rows = [me, other];
+    const users = {
+      findOne: jest.fn(async ({ where }: { where: { id?: string; email?: string; mobile?: string } }) => {
+        if (where.id) return rows.find((row) => row.id === where.id) ?? null;
+        if (where.email) return rows.find((row) => row.email === where.email) ?? null;
+        if (where.mobile) return rows.find((row) => row.mobile === where.mobile) ?? null;
+        return null;
+      }),
+      save: jest.fn(async (saved: typeof me) => saved),
+    };
+    const tokens = { signAsync: jest.fn(async () => "new-access") };
+    const service = new AuthService(users as any, tokens as any);
+    return { me, other, users, tokens, service };
+  }
+
+  it("returns the current user from the database", async () => {
+    const { me, service, users } = profileFixture();
+
+    await expect(service.getMe(me.id)).resolves.toEqual({
+      user: {
+        id: me.id,
+        name: me.name,
+        email: me.email,
+        mobile: me.mobile,
+        role: me.role,
+      },
+    });
+    expect(users.findOne).toHaveBeenCalledWith({ where: { id: me.id } });
+
+    const loaded = await service.getMe(me.id);
+    expect(loaded.user).not.toHaveProperty("passwordHash");
+    expect(loaded.user).not.toHaveProperty("refreshTokenHash");
+    expect(JSON.stringify(loaded)).not.toContain(me.passwordHash);
+    expect(JSON.stringify(loaded)).not.toContain(me.refreshTokenHash);
+
+    await expect(service.getMe("missing")).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("updates mobile only and does not issue an access token", async () => {
+    const { me, service, users, tokens } = profileFixture();
+    const hash = me.refreshTokenHash;
+    const expires = me.refreshExpiresAt;
+
+    const result = await service.updateMe(me.id, { mobile: " 7777777777 " });
+
+    expect(result).toEqual({
+      user: { id: me.id, name: me.name, email: me.email, mobile: "7777777777", role: me.role },
+    });
+    expect(result).not.toHaveProperty("accessToken");
+    expect(tokens.signAsync).not.toHaveBeenCalled();
+    expect(me.email).toBe("customer@example.com");
+    expect(me.refreshTokenHash).toBe(hash);
+    expect(me.refreshExpiresAt).toBe(expires);
+    expect(users.save).toHaveBeenCalledWith(me);
+  });
+
+  it("issues a new access token when email changes and leaves the refresh hash", async () => {
+    const { me, service, users, tokens } = profileFixture();
+    const hash = me.refreshTokenHash;
+    const expires = me.refreshExpiresAt;
+
+    const result = await service.updateMe(me.id, { email: "  New.Customer@Example.com " });
+
+    expect(result.user).toEqual({
+      id: me.id,
+      name: me.name,
+      email: "New.Customer@Example.com",
+      mobile: me.mobile,
+      role: me.role,
+    });
+    expect(result.accessToken).toBe("new-access");
+    expect(result).not.toHaveProperty("refreshToken");
+    expect(tokens.signAsync).toHaveBeenCalledTimes(1);
+    expect(tokens.signAsync).toHaveBeenCalledWith({
+      sub: me.id,
+      email: "New.Customer@Example.com",
+      role: me.role,
+    });
+    expect(me.refreshTokenHash).toBe(hash);
+    expect(me.refreshExpiresAt).toBe(expires);
+    expect(users.save).toHaveBeenCalledWith(me);
+  });
+
+  it("rejects an email or mobile already registered to someone else", async () => {
+    const { me, other, service, users, tokens } = profileFixture();
+    const email = me.email;
+    const mobile = me.mobile;
+
+    await expect(service.updateMe(me.id, { email: other.email })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.updateMe(me.id, { email: other.email })).rejects.toThrow("Email or mobile already registered");
+    await expect(service.updateMe(me.id, { mobile: other.mobile })).rejects.toThrow("Email or mobile already registered");
+
+    expect(me.email).toBe(email);
+    expect(me.mobile).toBe(mobile);
+    expect(users.save).not.toHaveBeenCalled();
+    expect(tokens.signAsync).not.toHaveBeenCalled();
+  });
+
+  it("maps a unique-violation race from save to email or mobile already registered", async () => {
+    const { me, service, users, tokens } = profileFixture();
+    const onColumn = Object.assign(new Error("duplicate key"), { code: "23505" });
+    const onDriver = Object.assign(new Error("duplicate key"), { driverError: { code: "23505" } });
+    users.save.mockRejectedValueOnce(onColumn).mockRejectedValueOnce(onDriver);
+
+    const columnRace = service.updateMe(me.id, { email: "race@example.com" });
+    await expect(columnRace).rejects.toBeInstanceOf(ConflictException);
+    await expect(columnRace).rejects.toThrow("Email or mobile already registered");
+
+    const driverRace = service.updateMe(me.id, { mobile: "7777777777" });
+    await expect(driverRace).rejects.toBeInstanceOf(ConflictException);
+    await expect(driverRace).rejects.toThrow("Email or mobile already registered");
+    expect(tokens.signAsync).not.toHaveBeenCalled();
+
+    users.save.mockRejectedValueOnce(Object.assign(new Error("connection reset"), { code: "08006" }));
+    await expect(service.updateMe(me.id, { email: "other@example.com" })).rejects.toThrow("connection reset");
+  });
+
+  it("rejects an empty profile body", async () => {
+    const { me, service, users, tokens } = profileFixture();
+
+    await expect(service.updateMe(me.id, {})).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.updateMe(me.id, { email: "" })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.updateMe(me.id, { mobile: null as unknown as string })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.updateMe(me.id, { name: "Hacker" } as any)).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(me.name).toBe("Asha");
+    expect(users.save).not.toHaveBeenCalled();
+    expect(tokens.signAsync).not.toHaveBeenCalled();
+  });
+
+  it("does not persist name", async () => {
+    const { me, service, users, tokens } = profileFixture();
+
+    const result = await service.updateMe(me.id, { mobile: "7777777777", name: "Hacker" } as any);
+
+    expect(me.name).toBe("Asha");
+    expect(result.user.name).toBe("Asha");
+    expect(result).not.toHaveProperty("accessToken");
+    expect(users.save).toHaveBeenCalledWith(expect.objectContaining({ name: "Asha", mobile: "7777777777" }));
+    expect(tokens.signAsync).not.toHaveBeenCalled();
   });
 });

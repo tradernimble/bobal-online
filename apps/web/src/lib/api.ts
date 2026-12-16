@@ -7,8 +7,39 @@ export interface AuthSession {
     id?: string;
     name?: string;
     email?: string;
+    mobile?: string | null;
     role?: string;
   };
+}
+
+export interface ProfileUser {
+  id: string;
+  name: string;
+  email: string;
+  mobile: string | null;
+  role?: string;
+}
+
+export interface MyTicket {
+  id: string;
+  quantity?: number;
+  ticketTotalPaise?: string | number;
+  totalPaise?: string | number;
+  ticketReference?: string | null;
+  status?: string;
+  createdAt?: string;
+  showtime?: {
+    id?: string;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    show?: {
+      id?: string;
+      title?: string;
+      name?: string;
+      venue?: { id?: string; name?: string; address?: string | null };
+    };
+  };
+  ticketType?: { id?: string; name?: string; pricePaise?: string | number };
 }
 
 export interface CatalogShow {
@@ -225,6 +256,28 @@ export function clearSession() {
   window.dispatchEvent(new Event("bobal:session"));
 }
 
+/**
+ * Writes the profile user onto the stored session.
+ * Replaces the access token only when the profile response includes one (email changed).
+ * Never replaces the refresh token — these routes do not return one.
+ */
+export function persistProfileUpdate(user: ProfileUser, accessToken?: string) {
+  const current = readSession();
+  if (!current) return;
+  persistSession({
+    accessToken: accessToken ?? current.accessToken,
+    refreshToken: current.refreshToken,
+    user: {
+      ...current.user,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      mobile: user.mobile,
+      role: user.role ?? current.user?.role,
+    },
+  });
+}
+
 export function formatPrice(value?: number) {
   if (value === undefined || !Number.isFinite(value)) return "Price on request";
   const rupees = value > 10000 ? value / 100 : value;
@@ -305,6 +358,29 @@ export type AdminBookingsResponse = {
 
 function authHeaders(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` };
+}
+
+export async function getMyProfile(token: string): Promise<{ user: ProfileUser }> {
+  return apiRequest<{ user: ProfileUser }>("auth/me", { headers: authHeaders(token) });
+}
+
+export async function updateMyProfile(
+  token: string,
+  body: { email?: string; mobile?: string },
+): Promise<{ user: ProfileUser; accessToken?: string }> {
+  return apiRequest<{ user: ProfileUser; accessToken?: string }>("auth/me", {
+    method: "PATCH",
+    headers: authHeaders(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getMyTickets(token: string): Promise<MyTicket[]> {
+  const result = await apiRequest<
+    MyTicket[] | { tickets?: MyTicket[]; items?: MyTicket[]; data?: MyTicket[]; bookings?: MyTicket[] }
+  >("bookings/my-tickets", { headers: authHeaders(token) });
+  if (Array.isArray(result)) return result;
+  return result.tickets ?? result.items ?? result.bookings ?? result.data ?? [];
 }
 
 export async function getAdminCities(token: string): Promise<AdminCity[]> {
