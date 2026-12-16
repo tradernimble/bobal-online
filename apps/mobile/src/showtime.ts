@@ -45,21 +45,25 @@ function parseShowtime(value?: string | null) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Weekday, day, month in the device local timezone. No year. */
+/**
+ * Weekday, day, and month from the UTC calendar date. Admin stores the
+ * typed wall clock on the UTC fields, so this matches the website.
+ * No year.
+ */
 export function formatShowDate(value?: string | null) {
   const date = parseShowtime(value);
   if (!date) return "";
-  return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+  return `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
-/** 12-hour clock with lowercase am/pm, in the device local timezone. */
+/** 12-hour clock with lowercase am/pm, from the UTC clock (admin wall clock). */
 export function formatShowClock(value?: string | null) {
   const date = parseShowtime(value);
   if (!date) return "";
-  const hours24 = date.getHours();
+  const hours24 = date.getUTCHours();
   const suffix = hours24 >= 12 ? "pm" : "am";
   const hours = hours24 % 12 || 12;
-  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
   return `${hours}:${minutes} ${suffix}`;
 }
 

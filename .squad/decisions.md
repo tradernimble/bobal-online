@@ -10,6 +10,12 @@
 - **APK soft-launch artifact:** Real debug APK delivered at `apps/web/public/downloads/bobal.apk` (`com.bobal.app`, `assembleDebug`, ~119.6 MiB; SHA256 `0CE3BC7907BED3C6DD3F44154D1CD060819802915C72C340B05E81FD858B67A8`). Rebuild needs JDK 17 + Android SDK; set non-localhost `EXPO_PUBLIC_API_URL` before distributed installs. (2026-12-07: Basher.)
 - **APK debug JS bundle:** `assembleDebug` sets `debuggableVariants = []` and depends on `expo-asset` ~11.0.5 so the debug APK embeds `assets/index.android.bundle` and launches without Metro. Metro remains available when it is running. (2026-12-11: Basher; Danny APPROVE.)
 - **Show cover uploads:** Public cover URLs stay `https://dev.bobal.online/uploads/<file>`. Deploy proxies `location /uploads/` to `http://127.0.0.1:3111` without stripping the prefix, sets `API_ORIGIN=http://127.0.0.1:3111` before the web build, and excludes `apps/api/uploads/` from `rsync --delete`. (2026-12-11: Rusty; Danny APPROVE.)
+- **Home event-card carousel:** Upcoming event cards with two or more catalog `mediaUrls` slide every 1 second (`translateX`, 400ms ease-out, loop, pause while the tab is hidden, first photo only under `prefers-reduced-motion`). A single photo stays still. The upcoming strip scrollbar is scoped to `.upcoming-events-scroll`: 6px thumb, `--teal` at 48% opacity, transparent track. (2026-12-11: Linus; Danny APPROVE. Restored locally on `feat/show-cards-admin` as `e99a6c3`; push to main was blocked.)
+- **Mobile showtimes:** Customer mobile formats `startsAt`/`endsAt` as the admin wall clock stored on the UTC fields (`getUTC*`), the same way the website does. A missing end shows the start clock only. This overrides the 2026-12-11 device-timezone rule. (2026-12-12: Linus; Danny APPROVE `6a5adce`.)
+- **Mobile catalog prices:** Show cards use catalog `startingPricePaise` (paise string; `15000` = ₹150). Divide by 100, drop `.00` for whole rupees, keep paise otherwise, and omit the From line when null. Do not fall back to `startingPrice`, `minPrice`, or ₹0. (2026-12-12: Linus; Danny APPROVE `6a5adce`.)
+- **Mobile seat quantity:** Quantity buttons go to 10. `CreateBookingDto` is `@Min(1)` with no max of 4, so the cap is client-only. Inventory checks and server validation are unchanged. (2026-12-11: Linus; Danny APPROVE `753b403`.)
+- **Mobile account, type, and back stack:** Account label is the session user's name, then email, then Account. Confirmation leads with the show title. Body text defaults to DM Sans at 14. Top inset comes from safe-area context. Hardware back pops the in-app stack and does not exit except at the root tab shell. (2026-12-11: Linus; Danny APPROVE `753b403`.)
+- **Show-detail photo well:** The booking hero reuses `EventCardPhotos`. Two or more catalog `mediaUrls` slide every 1 second; one photo, or an empty gallery that falls back to `imageUrl` / `coverImageUrl` / `mediaUrl` / the placeholder, stays still. The home-card interval and the upcoming-events scrollbar are unchanged. (2026-12-12: Linus; Danny APPROVE.)
 
 ### 2026-12-07 — Basher: Android APK soft-launch build
 
@@ -1309,6 +1315,238 @@ APK (not rebuilt by this review):
 Install: no device was connected, so the APK was not installed. That is an environment limit, not a defect in this change, and it does not require a revision.
 
 Decisions held: assembleDebug, debuggableVariants = [], export:embed, package com.bobal.app, copy to apps/web/public/downloads/bobal.apk, no EAS, no Play Store, no apps/web/src edits, no secrets.
+
+---
+
+### 2026-12-11 — Linus: Home event cards slide catalog mediaUrls; the card strip uses a thin teal scrollbar
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/linus-home-event-cards-slide-catalog-mediaurls-the-card-strip-uses-a-thin-teal-scrollb.md
+
+#### 2026-12-11T17-10-15: Home event cards slide catalog mediaUrls; the card strip uses a thin teal scrollbar.
+**By:** Linus
+**What:** Home event cards slide catalog mediaUrls; the card strip uses a thin teal scrollbar.
+**References:** Home 296:444, catalog mediaUrls
+**Why:** Upcoming event cards on Home read the existing public catalog field mediaUrls (the first entry is still the card image; imageUrl, coverImageUrl, and mediaUrl remain the single-photo fallback). When mediaUrls has two or more photos, each card translates to the next photo every 1 second, loops, pauses while document.visibilityState is hidden, and shows only the first photo under prefers-reduced-motion. The upcoming-events strip scrollbar is scoped to .upcoming-events-scroll: 6px thumb using --teal at 48% opacity and a transparent track. Figma Home 296:444 has no carousel, so this interval and scrollbar treatment take precedence. No admin, API, or database changes.
+
+---
+
+### 2026-12-11 — Danny: APPROVE Linus's per-card 1s photo carousel and scoped transparent teal scrollbar
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/danny-approve-linus-s-per-card-1s-photo-carousel-and-scoped-transparent-teal-scrollbar.md
+
+#### 2026-12-11T17-19-49: APPROVE Linus's per-card 1s photo carousel and scoped transparent teal scrollbar.
+**By:** Danny
+**What:** APPROVE Linus's per-card 1s photo carousel and scoped transparent teal scrollbar.
+**References:** Linus, apps/web/src/components/event-card-photos.tsx, apps/web/src/app/page.tsx, apps/web/src/app/globals.css
+**Why:** Verdict: APPROVE.
+
+Reviewer: Danny. Author of the work: Linus. No product code was changed in this review.
+
+Requirement 1 — each upcoming-event card with more than one catalog photo slides automatically every 1 second.
+Met. apps/web/src/components/event-card-photos.tsx sets INTERVAL_MS to 1000 and advances the slide index on that interval. Motion is transform: translateX, with a 400ms ease-out, not an opacity crossfade. slides clones the first photo only so the strip can loop. sliding is count > 1 (and not reduced motion), so a single photo renders one still frame and the interval effect returns immediately. apps/web/src/app/page.tsx passes show.mediaUrls through showPhotos into EventCardPhotos on every UpcomingEventCard. The catalog already exposes mediaUrls for admin uploads (apps/api/src/catalog/catalog.service.ts withPublicImages).
+
+Requirement 2 — replace the thick solid gray strip scrollbar with a slightly transparent one, and keep the row scrollable.
+Met. The strip keeps overflow-x-auto and only gains the class upcoming-events-scroll when there are more than three shows. apps/web/src/app/globals.css styles only that class: WebKit thumb height 6px, track transparent, thumb color-mix(in srgb, var(--teal) 48%, transparent), arrow buttons hidden. scrollbar-width / scrollbar-color are limited to browsers without ::-webkit-scrollbar so Chrome does not drop the custom thumb. No other scrollbar in globals.css, the nav, or the admin table was restyled.
+
+Team decisions: thumb uses --teal from @bobal/shared/brand.css (#014142), not a new palette. The page.tsx diff does not change title, description, venue, date, price, or Book Now. Layout outside the photo well is unchanged apart from the scrollbar class on the existing strip, so a Figma 296:444 lookup was not required.
+
+Advisories (not required by the request or the decisions): prefers-reduced-motion keeps the first photo still; visibilitychange clears the interval while the tab is hidden and restarts it when visible. Neither path runs during a visible tab with normal motion. Photo bytes 404ing is outside this diff; the index and translate still advance. Port 3000 was not listening, so this verdict is from the diff and call sites, not a live page.
+
+No revision owner. Linus's change can stand.
+
+---
+
+### 2026-12-11 — Linus: Approved event-card carousel restored onto local feat/show-cards-admin as e99a6c38881d511abbe9ff163212f7ba365006b7
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/linus-approved-event-card-carousel-restored-onto-local-feat-show-cards-admin-as-e99a6c.md
+
+#### 2026-12-11T17-46-40: Approved event-card carousel restored onto local feat/show-cards-admin as e99a6c38881d511abbe9ff163212f7ba365006b7.
+**By:** Linus
+**What:** Approved event-card carousel restored onto local feat/show-cards-admin as e99a6c38881d511abbe9ff163212f7ba365006b7.
+**References:** feat/show-cards-admin, 5b8243c393b618f0b0613dc8ebaafe008d3111b4, e99a6c38881d511abbe9ff163212f7ba365006b7
+**Why:** Cherry-picked 5b8243c393b618f0b0613dc8ebaafe008d3111b4 ("Slide multi-photo event cards and restyle the card-strip scrollbar.") onto local feat/show-cards-admin (parent 999ce2a). Cherry-pick was clean. New commit e99a6c38881d511abbe9ff163212f7ba365006b7 changes only apps/web/src/components/event-card-photos.tsx, apps/web/src/app/page.tsx, and apps/web/src/app/globals.css. Behavior matches Danny's 2026-12-11 approval: multi-photo upcoming cards slide every 1s (translateX, 400ms ease-out, loop, pause when hidden, first photo only under prefers-reduced-motion); upcoming strip scrollbar scoped to .upcoming-events-scroll using --teal. Not pushed. pnpm --filter @bobal/web typecheck passed.
+
+---
+
+### 2026-12-11 — Basher: Event-card carousel is ready locally; GitHub auth blocked push, so main and the dev deploy were not updated
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/basher-event-card-carousel-is-ready-locally-github-auth-blocked-push-so-main-and-the-de.md
+
+#### 2026-12-11T17-49-27: Event-card carousel is ready locally; GitHub auth blocked push, so main and the dev deploy were not updated.
+**By:** Basher
+**What:** Event-card carousel is ready locally; GitHub auth blocked push, so main and the dev deploy were not updated.
+**References:** Danny, Rusty, restore/event-card-carousel, ced34eb50897a71449c52eca1eeeae211319b5a8
+**Why:** Cherry-picked Danny-approved commit 5b8243c (Slide multi-photo event cards and restyle the card-strip scrollbar) onto restore/event-card-carousel as ced34eb50897a71449c52eca1eeeae211319b5a8, parent origin/main e460373ba2ccfb2c9b0c8cb19b34a159ee006e23. git diff origin/main...HEAD is only apps/web/src/components/event-card-photos.tsx, apps/web/src/app/page.tsx, and apps/web/src/app/globals.css. Did not edit deploy scripts; /uploads/ still proxies to 127.0.0.1:3111 and apps/api/uploads/ stays out of rsync --delete (Rusty, 2026-12-11). Push failed: HTTPS 403 (account chitaranjan795 has no write access to tradernimble/bobal-online) and SSH publickey denied. gh is not installed. No PR URL. main was not updated and the Deploy workflow did not start. Local branch remains in D:\Nimble\bobal-event-cards-ship. D:\Nimble\bobal-online stayed on feat/show-cards-admin.
+
+---
+
+### 2026-12-11 — Danny: APPROVE cherry-pick e99a6c3 of the home event-card carousel onto local feat/show-cards-admin
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/danny-approve-cherry-pick-e99a6c3-of-the-home-event-card-carousel-onto-local-feat-show.md
+
+#### 2026-12-11T17-52-37: APPROVE cherry-pick e99a6c3 of the home event-card carousel onto local feat/show-cards-admin.
+**By:** Danny
+**What:** APPROVE cherry-pick e99a6c3 of the home event-card carousel onto local feat/show-cards-admin.
+**References:** Linus, 5b8243c393b618f0b0613dc8ebaafe008d3111b4, e99a6c38881d511abbe9ff163212f7ba365006b7, feat/show-cards-admin
+**Why:** Verdict: APPROVE.
+
+Reviewer: Danny. Author of the cherry-pick: Linus. No product code was edited in this review.
+
+Requirement: restore the approved home event-card carousel onto the local checkout, changing nothing else.
+
+Evidence:
+- Branch is feat/show-cards-admin. HEAD is e99a6c38881d511abbe9ff163212f7ba365006b7. Tracking origin/feat/show-cards-admin is ahead 1. git branch -r --contains e99a6c3 is empty, so the commit was not pushed. origin/feat/show-cards-admin is still 999ce2a.
+- git show --stat for 5b8243c393b618f0b0613dc8ebaafe008d3111b4 and e99a6c3 lists the same three files: apps/web/src/app/globals.css, apps/web/src/app/page.tsx, apps/web/src/components/event-card-photos.tsx (141 insertions, 3 deletions). git range-diff 5b8243c^..5b8243c e99a6c3^..e99a6c3 reports the commits equivalent (=). git patch-id --stable is f422209a6b158ea40444c01aa556fbe5523ba679 for both.
+- Behavior matches the 2026-12-11 approval: INTERVAL_MS 1000, translateX, 400ms ease-out, loop via a cloned first slide, interval cleared while document.visibilityState is hidden, first photo only when prefers-reduced-motion is reduce, single photo stays still (sliding requires count > 1). Scrollbar rules are only on .upcoming-events-scroll: WebKit thumb height 6px, color-mix(in srgb, var(--teal) 48%, transparent), transparent track. page.tsx only adds that class on the existing upcoming strip and swaps the card image for EventCardPhotos. Title, price, and Book Now are outside the diff. --teal is referenced, not redefined.
+- Parents differ (5b8243c parent e460373, e99a6c3 parent 999ce2a), which is the cherry-pick. The patch itself does not.
+
+Unstaged .squad history and memory audit files are not in the commit.
+
+No revision owner. The cherry-pick can stand.
+
+---
+
+### 2026-12-11 — Linus: Mobile showtimes use the device timezone; seat max 10 is client-only
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (showtime device-timezone clause superseded 2026-12-12 by the admin wall-clock decision; seat max, account label, confirmation title, type, and back-stack stand)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/linus-mobile-showtimes-use-the-device-timezone-seat-max-10-is-client-only.md
+
+#### 2026-12-11T18-11-33: Mobile showtimes use the device timezone; seat max 10 is client-only.
+**By:** Linus
+**What:** Mobile showtimes use the device timezone; seat max 10 is client-only.
+**References:** apps/mobile, apps/web/src/lib/show-time.ts, apps/api/src/bookings/dto/create-booking.dto.ts
+**Why:** Customer mobile (apps/mobile) formats public catalog startsAt/endsAt on the device, not as a raw ISO string and not with a new server field. Date is weekday, day, month with no year (Saturday, 12 December). Time is a 12-hour range with lowercase am/pm (7:00 pm – 10:00 pm). A missing end shows the start clock only. This is the device local timezone. Web show-time.ts still formats those same UTC fields as wall-clock UTC so admin-entered times do not shift by +5:30 in the browser. An India phone will therefore show a different clock than the website for the same instant (example: 2026-12-15T04:30:00.000Z is Tuesday, 15 December, 10:00 am IST).
+
+Seat quantity buttons now go to 10. CreateBookingDto is @Min(1) with no max of 4, so this is client-only. Inventory checks and server validation are unchanged.
+
+Account label is the session user's name, then email, then Account. Login, register, and refresh already return that user; the app stores it. There is no profile route. Confirmation leads with the show title (show or showtime.show). The ticket reference stays on the bookings list.
+
+Body text defaults to DM Sans at 14. Headings keep their own sizes and use the matching DM Sans weight. Top safe-area inset comes from react-native-safe-area-context. Hardware back pops the in-app stack and does not call exit; only the root tab shell can leave the app.
+
+---
+
+### 2026-12-11 — Danny: APPROVE 753b403 mobile showtime, account, and back-stack UI
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE; showtime device-timezone clause superseded by APPROVE 6a5adce on 2026-12-12)
+- **Date:** 2026-12-11
+- **Inbox:** decisions/inbox/danny-approve-753b403-mobile-showtime-account-and-back-stack-ui.md
+
+#### 2026-12-11T18-18-32: APPROVE 753b403 mobile showtime, account, and back-stack UI.
+**By:** Danny
+**What:** APPROVE 753b403 mobile showtime, account, and back-stack UI.
+**References:** 753b40358194c96d7a102df3c22575b75bcce35c, Linus, Rusty, Basher
+**Why:** APPROVE commit 753b40358194c96d7a102df3c22575b75bcce35c on fix/mobile-showtime-account-ui.
+
+1. Pass. showtime.ts formatShowDate / formatShowClock / formatShowTimeRange use device-local Date getters (weekday, day, month; 12-hour range with an en dash; missing end is start only). App.tsx ShowtimeLines uses that on ShowScreen detail and picker, CheckoutScreen summary, and TicketsScreen.
+2. Pass. ConfirmationScreen shows bookingShowName, not the ticket code. TicketsScreen still prints the ticket ref. confirmButton is full width with minHeight 56 and horizontal/vertical padding.
+3. Pass. accountDisplayName returns name, else email, else "Account". AccountScreen renders that. "Bobal customer" is gone. Session user name comes from the existing login/refresh user payload.
+4. Pass. MAX_SEATS is 10 in App.tsx pay() and the quantity buttons. CreateBookingDto is @Min(1) with no max of 4. bookings.service.ts still rejects insufficient inventory. No auth bypass.
+5. Pass. installDmSansText sets DM Sans on Text and TextInput. BODY_FONT_SIZE is 14; heading styles keep larger fontSize. No other fontFamily on mobile screens.
+6. Pass. Root hardwareBackPress pops when the stack is nested and returns false only at the root. It never calls exit or finish. Header back calls pop().
+7. Pass. ScreenShell pads with useSafeAreaInsets().top. The old auth paddingTop 64 band is gone.
+
+Exclusions hold: commit touches only apps/mobile and pnpm-lock.yaml; dirty .squad files are not in the commit; the commit is not on any remote branch.
+
+Per Linus 2026-12-11: mobile showtimes use the device timezone; seat max 10 is client-only.
+
+---
+
+### 2026-12-12 — Linus: Mobile showtimes use the admin wall clock stored on the UTC fields, same as the website
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE 6a5adce)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/linus-mobile-showtimes-use-the-admin-wall-clock-stored-on-the-utc-fields-same-as-the-w.md
+
+#### 2026-12-12T08-33-52: Mobile showtimes use the admin wall clock stored on the UTC fields, same as the website.
+**By:** Linus
+**What:** Mobile showtimes use the admin wall clock stored on the UTC fields, same as the website.
+**References:** apps/mobile/src/showtime.ts, apps/mobile/src/price.ts, apps/web/src/lib/show-time.ts
+**Why:** Overrides the earlier decision that mobile showtimes use the device timezone. Admin writes the typed clock onto startsAt/endsAt as UTC (`YYYY-MM-DDTHH:mm:00.000Z`) with no offset conversion. Mobile formats those fields with the UTC calendar date and UTC clock (getUTCDay/getUTCDate/getUTCMonth/getUTCHours/getUTCMinutes), so 2026-12-15T04:30:00.000Z–2026-12-15T07:30:00.000Z renders as Tuesday, 15 December and 4:30 am – 7:30 am on the showtime picker, checkout summary, and bookings. A missing end time still shows the start clock only.
+
+Show cards use catalog startingPricePaise (paise string; 15000 = ₹150), the minimum active ticket price. Format rupees by dividing by 100, drop .00 for whole rupees, and keep paise otherwise (From ₹100.50). When startingPricePaise is null, omit the From ₹ line. Do not fall back to startingPrice, minPrice, or ₹0.
+
+---
+
+### 2026-12-12 — Danny: APPROVE 6a5adce mobile catalog prices and UTC wall-clock showtimes
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/danny-approve-6a5adce-mobile-catalog-prices-and-utc-wall-clock-showtimes.md
+
+#### 2026-12-12T08-36-36: APPROVE 6a5adce mobile catalog prices and UTC wall-clock showtimes.
+**By:** Danny
+**What:** APPROVE 6a5adce mobile catalog prices and UTC wall-clock showtimes.
+**References:** 6a5adce3d23d09133938674bfcc68ba832a98068, Linus, apps/mobile/src/price.ts, apps/mobile/src/showtime.ts, apps/mobile/src/App.tsx
+**Why:** APPROVE commit 6a5adce3d23d09133938674bfcc68ba832a98068 on fix/mobile-showtime-account-ui (author Linus). Not pushed (branch ahead 1 of origin). Commit files are only apps/mobile/scripts/check-show-display.mjs, apps/mobile/src/App.tsx, apps/mobile/src/api.ts, apps/mobile/src/price.ts, apps/mobile/src/showtime.ts. No web, API, or .squad paths.
+
+1. Pass. Home cards read catalog startingPricePaise. apps/mobile/src/price.ts formatFromPrice treats a digit paise string as rupees ("15000" → "From ₹150", "10050" → "From ₹100.50"), drops .00 for whole rupees, keeps two digits otherwise, and returns null for null/undefined. apps/mobile/src/App.tsx HomeScreen renders the From line only when that result is non-null. The old startingPrice/minPrice/0 fallback is gone. apps/mobile/src/api.ts Show.startingPricePaise is the catalog field. node apps/mobile/scripts/check-show-display.mjs printed price "From ₹150" and missingPrice null.
+
+2. Pass. This replaces the 2026-12-11 device-timezone decision (Linus inbox: admin wall clock on the UTC fields). apps/mobile/src/showtime.ts formatShowDate uses getUTCDay/getUTCDate/getUTCMonth and formatShowClock uses getUTCHours/getUTCMinutes. formatShowTimeRange returns start only when the end clock is empty. formatShowtime feeds ShowtimeLines. App.tsx uses ShowtimeLines on the ShowScreen picker (and its summary), CheckoutScreen, and TicketsScreen bookings. The check, run with local offset -330 where 04:30Z is 10:00 local, printed date "Tuesday, 15 December" and time "4:30 am – 7:30 am", and asserts a missing end is "4:30 am".
+
+Exclusions hold.
+
+---
+
+### 2026-12-12 — Linus: Booking hero reuses the home-card photo carousel at 1s
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/linus-booking-hero-reuses-the-home-card-photo-carousel-at-1s.md
+
+#### 2026-12-12T08-39-26: Booking hero reuses the home-card photo carousel at 1s
+**By:** Linus
+**What:** Booking hero reuses the home-card photo carousel at 1s
+**References:** apps/web/src/components/event-card-photos.tsx, apps/web/src/app/shows/[showId]/page.tsx, 2026-12-11 Danny APPROVE card interval
+**Why:** The show-detail photo well slides catalog mediaUrls with the existing EventCardPhotos behavior: INTERVAL_MS 1000, translateX, 400ms ease-out, first-slide clone loop, pause while the document is hidden, and a still first photo when prefers-reduced-motion is reduce. One photo, or an empty gallery that falls back to imageUrl/coverImageUrl/mediaUrl/placeholder, stays still. Home card markup, the 1s interval, and the upcoming-events scrollbar are unchanged. Local web only; no API or mobile change.
+
+---
+
+### 2026-12-12 — Danny: APPROVE: booking hero slides with the existing home-card photo component; single and empty galleries stay still
+
+- **From:** Danny (Lead / Architect)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-12
+- **Inbox:** decisions/inbox/danny-approve-booking-hero-slides-with-the-existing-home-card-photo-component-single-a.md
+
+#### 2026-12-12T08-47-45: APPROVE: booking hero slides with the existing home-card photo component; single and empty galleries stay still.
+**By:** Danny
+**What:** APPROVE: booking hero slides with the existing home-card photo component; single and empty galleries stay still.
+**References:** Linus, apps/web/src/app/shows/[showId]/page.tsx, apps/web/src/components/event-card-photos.tsx
+**Why:** Verdict: APPROVE
+
+Request: on the web show-detail page, slide photos the same way home event cards do when a show has more than one image; one image stays still. Local dev only. Do not change mobile, API, admin, the home-card interval, or the upcoming-events scrollbar. Do not commit.
+
+Recorded decision (2026-12-11): mediaUrls drives the gallery; imageUrl/coverImageUrl/mediaUrl are the single-photo fallback. Two or more photos translate every INTERVAL_MS 1000, translateX, 400ms ease-out, loop by cloning the first slide, pause while document.visibilityState is hidden, and show only the first photo under prefers-reduced-motion.
+
+Evidence:
+- Uncommitted. git status shows apps/web/src/app/shows/[showId]/page.tsx modified and unstaged. HEAD is 6a5adce (unrelated). No commit of this change. Product diff is only that page (+13/-4). .squad/agents/linus/history.md is also dirty and was excluded.
+- page.tsx showPhotos (lines 26-32) maps mediaUrls through mediaSrc and drops empty URLs. A non-empty gallery is passed through, including a single photo. An empty or missing gallery returns one still image: mediaSrc(imageUrl ?? coverImageUrl ?? mediaUrl, "/figma/upcoming-main.png"). mediaSrc returns that placeholder when no URL is set (api.ts lines 88-92), so an empty show renders the placeholder and does not slide.
+- The photo well (lines 124-126) is relative min-h-[480px] overflow-hidden. EventCardPhotos is absolute inset-0 (event-card-photos.tsx lines 78-81). With only out-of-flow children, the used height is the 480px minimum, so the well does not collapse. Slides are absolute inset-0 size-full object-cover (lines 84-89) and cover that box.
+- Sliding is the unchanged home-card component: count > 1 and not reduced motion (line 27); INTERVAL_MS 1000 and SLIDE_MS 400 ease-out translateX (lines 5-6, 91-92); first slide cloned (line 28); visibility pause (lines 37-57); reduced motion keeps the first photo (lines 27-28). A single photo sets sliding false and stays still. EventCardPhotos and apps/web/src/app/page.tsx are not in the diff, so the home-card interval and upcoming-events-scroll are untouched.
+- The right column (title through Book Your Ticket!, lines 127-172) and Elsewhere in the state (lines 175-220, still a single img per card) are outside the diff. No mobile, API, or admin files changed.
+
+Advisory (not required): because the slides are out of flow, the well stays at the previous 480px minimum and no longer grows with a taller intrinsic image the way the old in-flow img could. The request and the decision do not require that growth; photos still cover the well.
 
 ---
 

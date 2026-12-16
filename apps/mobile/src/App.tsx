@@ -47,6 +47,7 @@ import {
   saveSession,
   verifyPayment,
 } from "./api";
+import { formatFromPrice } from "./price";
 import { bookingShowName, formatShowtime, showtimeStart, showTitle } from "./showtime";
 import { installDmSansText } from "./typography";
 
@@ -443,25 +444,26 @@ function HomeScreen(props: { onOpen: (showId: string) => void }) {
         <EmptyState title="No shows yet" subtitle="Try another city or search." onRetry={() => void load()} />
       ) : (
         <ScrollView contentContainerStyle={styles.showList}>
-          {shows.map((show) => (
-            <Pressable
-              key={show.id}
-              accessibilityRole="button"
-              style={styles.showCard}
-              onPress={() => props.onOpen(show.id)}
-            >
-              <Text style={styles.showCategory}>
-                {(show.category ?? "THEATRE").toUpperCase()}
-              </Text>
-              <Text style={styles.showName}>{showTitle(show) || "Show"}</Text>
-              <Text style={styles.showVenue}>
-                {show.venueName ?? show.venue?.name ?? "Venue to be announced"}
-              </Text>
-              <Text style={styles.showPrice}>
-                From ₹{Math.round((show.startingPrice ?? show.minPrice ?? 0) / 100)}
-              </Text>
-            </Pressable>
-          ))}
+          {shows.map((show) => {
+            const fromPrice = formatFromPrice(show.startingPricePaise);
+            return (
+              <Pressable
+                key={show.id}
+                accessibilityRole="button"
+                style={styles.showCard}
+                onPress={() => props.onOpen(show.id)}
+              >
+                <Text style={styles.showCategory}>
+                  {(show.category ?? "THEATRE").toUpperCase()}
+                </Text>
+                <Text style={styles.showName}>{showTitle(show) || "Show"}</Text>
+                <Text style={styles.showVenue}>
+                  {show.venueName ?? show.venue?.name ?? "Venue to be announced"}
+                </Text>
+                {fromPrice ? <Text style={styles.showPrice}>{fromPrice}</Text> : null}
+              </Pressable>
+            );
+          })}
         </ScrollView>
       )}
     </View>
