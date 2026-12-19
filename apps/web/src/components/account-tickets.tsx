@@ -48,6 +48,32 @@ function ticketTitle(ticket: MyTicket) {
   return ticket.showtime?.show?.title ?? ticket.showtime?.show?.name ?? "Experience";
 }
 
+function eventKey(ticket: MyTicket) {
+  return ticket.showtime?.show?.id || ticketTitle(ticket);
+}
+
+/**
+ * One card per event/show. Live admin data returns several distinct bookings
+ * for Odisha Theatre Showcase; the product request is that the same event
+ * must not render as repeated cards. Prefer an upcoming booking when the
+ * same show also has a past one, then keep API order (newest first).
+ */
+export function collapseTicketsByEvent(tickets: MyTicket[], now = new Date()) {
+  const chosen = new Map<string, MyTicket>();
+  for (const ticket of tickets) {
+    const key = eventKey(ticket);
+    const existing = chosen.get(key);
+    if (!existing) {
+      chosen.set(key, ticket);
+      continue;
+    }
+    if (isPreviousTicket(existing, now) && !isPreviousTicket(ticket, now)) {
+      chosen.set(key, ticket);
+    }
+  }
+  return [...chosen.values()];
+}
+
 function ticketVenue(ticket: MyTicket) {
   return ticket.showtime?.show?.venue?.name ?? "Venue to be announced";
 }
@@ -119,29 +145,35 @@ export function AccountTickets() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const session = readSession();
-    if (!session?.accessToken) {
-      setStatus("hidden");
-      return;
-    }
-    const token = session.accessToken;
-    setStatus("loading");
-    let cancelled = false;
-    getMyTickets(token)
-      .then((tickets) => {
-        if (cancelled) return;
-        const now = new Date();
-        setUpcoming(tickets.filter((ticket) => !isPreviousTicket(ticket, now)));
-        setPrevious(tickets.filter((ticket) => isPreviousTicket(ticket, now)));
-        setStatus("ready");
-      })
-      .catch((reason: unknown) => {
-        if (cancelled) return;
-        setError(reason instanceof Error ? reason.message : "Unable to load tickets.");
-        setStatus("error");
-      });
+    const load = () => {
+      const session = readSession();
+      if (!session?.accessToken) {
+        setUpcoming([]);
+        setPrevious([]);
+        setStatus("hidden");
+        return;
+      }
+      const token = session.accessToken;
+      setStatus("loading");
+      getMyTickets(token)
+        .then((tickets) => {
+          const now = new Date();
+          const uniqueEvents = collapseTicketsByEvent(tickets, now);
+          setUpcoming(uniqueEvents.filter((ticket) => !isPreviousTicket(ticket, now)));
+          setPrevious(uniqueEvents.filter((ticket) => isPreviousTicket(ticket, now)));
+          setStatus("ready");
+        })
+        .catch((reason: unknown) => {
+          setError(reason instanceof Error ? reason.message : "Unable to load tickets.");
+          setStatus("error");
+        });
+    };
+    load();
+    window.addEventListener("storage", load);
+    window.addEventListener("bobal:session", load);
     return () => {
-      cancelled = true;
+      window.removeEventListener("storage", load);
+      window.removeEventListener("bobal:session", load);
     };
   }, []);
 

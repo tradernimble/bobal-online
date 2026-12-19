@@ -400,6 +400,7 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
   font: 400 14px "DM Sans", sans-serif;
 }
 .form-section input:focus, .form-section select:focus, .stacked-form input:focus, .admin-form input:not([type="checkbox"]):focus, .admin-form select:focus, .admin-form textarea:focus { outline: 2px solid rgba(251,98,15,.35); border-color: var(--orange); }
+.stacked-form input[readonly] { background: #f7f4ee; color: #40534b; cursor: default; }
 .admin-form label.checkbox-field {
   display: flex;
   flex-direction: row;
