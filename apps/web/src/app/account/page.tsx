@@ -25,7 +25,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
       />
       <section className="mx-auto max-w-content px-[7%] py-10 pb-16">
         <AccountProfile />
-        <AccountTickets />
+        <AccountTickets city={city} />
       </section>
       <SiteFooter city={city} />
     </main>
