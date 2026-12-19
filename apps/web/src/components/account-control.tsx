@@ -2,12 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { clearSession, readSession, type AuthSession } from "@/lib/api";
-
-function showAdminLink(session: AuthSession) {
-  return session.user?.role === "admin" || session.user?.name === "Bobal Admin";
-}
+import { clearSession, isAdminSession, readSession, type AuthSession } from "@/lib/api";
+import { SignOutConfirm } from "@/components/sign-out-confirm";
 
 function PersonIcon() {
   return (
@@ -18,12 +14,16 @@ function PersonIcon() {
   );
 }
 
+function accountDisplayName(session: AuthSession) {
+  return session.user?.name?.trim() || session.user?.email?.trim() || "Account";
+}
+
 export function AccountControl() {
-  const router = useRouter();
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [open, setOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     setSession(readSession());
@@ -63,9 +63,17 @@ export function AccountControl() {
     );
   }
 
-  const displayName = session.user?.name?.trim() || "Account";
+  const displayName = accountDisplayName(session);
   const itemClass =
     "block w-full rounded-bobal px-3 py-2 text-left font-poppins text-sm font-medium text-bobal-ink hover:bg-bobal-cream";
+
+  function finishSignOut() {
+    clearSession();
+    setSession(null);
+    setOpen(false);
+    setConfirmSignOut(false);
+    window.location.assign("/");
+  }
 
   return (
     <div className="relative shrink-0 text-inherit" ref={rootRef}>
@@ -90,26 +98,29 @@ export function AccountControl() {
           <Link className={itemClass} role="menuitem" href="/account" onClick={() => setOpen(false)}>
             Profile
           </Link>
+          {isAdminSession(session) ? (
+            <Link className={itemClass} role="menuitem" href="/admin" onClick={() => setOpen(false)}>
+              Admin
+            </Link>
+          ) : null}
           <button
             type="button"
             className={itemClass}
             role="menuitem"
             onClick={() => {
-              clearSession();
-              setSession(null);
               setOpen(false);
-              router.refresh();
+              setConfirmSignOut(true);
             }}
           >
             Sign out
           </button>
-          {showAdminLink(session) ? (
-            <Link className={itemClass} role="menuitem" href="/admin" onClick={() => setOpen(false)}>
-              Admin
-            </Link>
-          ) : null}
         </div>
       ) : null}
+      <SignOutConfirm
+        open={confirmSignOut}
+        onNo={() => setConfirmSignOut(false)}
+        onYes={finishSignOut}
+      />
     </div>
   );
 }

@@ -10,6 +10,16 @@ import {
   type ApiError,
   type ProfileUser,
 } from "@/lib/api";
+import { profileMobileError } from "@/lib/profile-mobile";
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M4 20h4.2L19.4 8.8a1.8 1.8 0 0 0 0-2.5L17.7 4.6a1.8 1.8 0 0 0-2.5 0L4 15.8V20z" strokeLinejoin="round" />
+      <path d="M13.8 6.1 17.9 10.2" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function AccountProfile() {
   const router = useRouter();
@@ -17,6 +27,8 @@ export function AccountProfile() {
   const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState("");
   const [savedMobile, setSavedMobile] = useState<string | null>(null);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [editingMobile, setEditingMobile] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
@@ -25,8 +37,8 @@ export function AccountProfile() {
   useEffect(() => {
     const session = readSession();
     if (!session?.accessToken) {
-      router.replace("/signin?next=/account");
       setBlocked(true);
+      router.replace("/signin?next=/account");
       return;
     }
     const token = session.accessToken;
@@ -63,13 +75,37 @@ export function AccountProfile() {
         }
         setError(reason instanceof Error ? reason.message : "Unable to load your profile.");
       });
+
+    const hideIfSignedOut = () => {
+      if (!readSession()?.accessToken) {
+        setProfile(null);
+        setBlocked(true);
+        router.replace("/");
+      }
+    };
+    window.addEventListener("storage", hideIfSignedOut);
+    window.addEventListener("bobal:session", hideIfSignedOut);
     return () => {
       cancelled = true;
+      window.removeEventListener("storage", hideIfSignedOut);
+      window.removeEventListener("bobal:session", hideIfSignedOut);
     };
   }, [router]);
 
   if (blocked || !profile) {
-    return <p className="text-[#67756d]">Loading your profile…</p>;
+    return blocked ? null : <p className="text-[#67756d]">Loading your profile…</p>;
+  }
+
+  const editing = editingEmail || editingMobile;
+
+  function cancelEdit() {
+    if (!profile) return;
+    setEmail(profile.email ?? "");
+    setMobile(savedMobile ?? "");
+    setEditingEmail(false);
+    setEditingMobile(false);
+    setError("");
+    setNotice("");
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -85,13 +121,20 @@ export function AccountProfile() {
     const nextEmail = email.trim();
     const nextMobile = mobile.trim();
     const body: { email?: string; mobile?: string } = {};
-    if (nextEmail !== profile.email) body.email = nextEmail;
-    if (nextMobile !== (savedMobile ?? "")) {
-      if (!nextMobile) {
-        setError("Enter a mobile number, or leave the current one unchanged.");
+    if (editingEmail && nextEmail !== profile.email) body.email = nextEmail;
+    if (editingMobile && nextMobile !== (savedMobile ?? "")) {
+      const mobileError = profileMobileError(nextMobile);
+      if (mobileError) {
+        setError(mobileError);
         return;
       }
       body.mobile = nextMobile;
+    } else if (editingMobile && nextMobile) {
+      const mobileError = profileMobileError(nextMobile);
+      if (mobileError) {
+        setError(mobileError);
+        return;
+      }
     }
     if (!body.email && !body.mobile) {
       setNotice("No changes to save.");
@@ -105,6 +148,8 @@ export function AccountProfile() {
       setEmail(result.user.email);
       setMobile(result.user.mobile ?? "");
       setSavedMobile(result.user.mobile);
+      setEditingEmail(false);
+      setEditingMobile(false);
       if (result.accessToken) {
         persistProfileUpdate(result.user, result.accessToken);
       } else {
@@ -139,35 +184,90 @@ export function AccountProfile() {
             <p className="m-0 text-xs font-bold text-[#40534b]">Username</p>
             <p className="m-0 mt-1.5 font-poppins text-base font-semibold text-bobal-ink">{profile.name}</p>
           </div>
-          <label>
-            Email
+          <div className="mt-4">
+            <div className="flex items-center justify-between gap-3">
+              <label className="m-0" htmlFor="profile-email">
+                Email
+              </label>
+              <button
+                type="button"
+                className="inline-flex size-8 items-center justify-center rounded-full text-bobal-teal hover:bg-bobal-cream"
+                aria-label="Edit email"
+                onClick={() => {
+                  setEditingEmail(true);
+                  setError("");
+                  setNotice("");
+                }}
+              >
+                <PencilIcon />
+              </button>
+            </div>
             <input
+              id="profile-email"
               name="email"
               type="email"
               autoComplete="email"
-              required
+              required={editingEmail}
+              readOnly={!editingEmail}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
-          </label>
-          <label>
-            Mobile
+          </div>
+          <div className="mt-4">
+            <div className="flex items-center justify-between gap-3">
+              <label className="m-0" htmlFor="profile-mobile">
+                Mobile
+              </label>
+              <button
+                type="button"
+                className="inline-flex size-8 items-center justify-center rounded-full text-bobal-teal hover:bg-bobal-cream"
+                aria-label="Edit mobile"
+                onClick={() => {
+                  setEditingMobile(true);
+                  setError("");
+                  setNotice("");
+                }}
+              >
+                <PencilIcon />
+              </button>
+            </div>
             <input
+              id="profile-mobile"
               name="mobile"
               type="tel"
               autoComplete="tel"
-              inputMode="tel"
+              inputMode="numeric"
               placeholder="Not added"
+              readOnly={!editingMobile}
               value={mobile}
-              onChange={(event) => setMobile(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setMobile(next);
+                if (editingMobile && next.trim()) {
+                  setError(profileMobileError(next) ?? "");
+                } else {
+                  setError("");
+                }
+              }}
             />
-          </label>
+          </div>
           {!savedMobile ? <p className="m-0 mt-2 text-sm text-[#67756d]">Mobile is not added.</p> : null}
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           {notice ? <p className="m-0 mt-3 text-sm font-semibold text-bobal-teal">{notice}</p> : null}
-          <button className="primary-button form-submit mt-4" type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Save"}
-          </button>
+          {editing ? (
+            <div className="mt-4 flex gap-3">
+              <button className="primary-button form-submit" type="submit" disabled={pending}>
+                {pending ? "Saving…" : "Save"}
+              </button>
+              <button
+                className="rounded-bobal border border-[#dde3e4] bg-white px-4 py-2 font-poppins text-sm font-medium text-bobal-ink"
+                type="button"
+                onClick={cancelEdit}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : null}
         </form>
       </section>
     </>
