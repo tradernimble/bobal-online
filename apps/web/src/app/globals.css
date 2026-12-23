@@ -400,6 +400,7 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
   font: 400 14px "DM Sans", sans-serif;
 }
 .form-section input:focus, .form-section select:focus, .stacked-form input:focus, .admin-form input:not([type="checkbox"]):focus, .admin-form select:focus, .admin-form textarea:focus { outline: 2px solid rgba(251,98,15,.35); border-color: var(--orange); }
+.stacked-form input[readonly] { background: #f7f4ee; color: #40534b; cursor: default; }
 .admin-form label.checkbox-field {
   display: flex;
   flex-direction: row;
@@ -434,6 +435,8 @@ fieldset.checkout-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .auth-card h1 { margin: 0; color: var(--teal); font: 800 30px/1.2 "Manrope", sans-serif; letter-spacing: -1px; }
 .auth-intro { margin: 10px 0 22px; color: #78827d; font-size: 13px; line-height: 1.6; }
 .stacked-form label { margin-top: 14px; }
+.auth-card .stacked-form > .form-submit { margin-top: 16px; }
+.auth-card .stacked-form > .form-error { margin: 12px 0 0; }
 .auth-switch { margin: 22px 0 0; color: #738078; font-size: 12px; text-align: center; }
 .auth-switch a { color: var(--orange); font-weight: 700; }
 .form-error { color: #a63d2b; font-size: 12px; line-height: 1.5; }

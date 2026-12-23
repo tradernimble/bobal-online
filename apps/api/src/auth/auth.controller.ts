@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Post, Query, Redirect, UnauthorizedException } from "@nestjs/common";
+import { Body, Controller, Get, Patch, Post, Query, Redirect, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { AuthService } from "./auth.service";
+import { JwtAuthGuard } from "./jwt-auth.guard";
 import { SocialAuthService } from "./social/social-auth.service";
 import { RegisterDto } from "../users/dto/register.dto";
 import { LoginDto } from "../users/dto/login.dto";
+import { UpdateProfileDto } from "../users/dto/update-profile.dto";
 import { User } from "../users/entities/user.entity";
 
 const TOKEN_QUERY_KEYS = ["accessToken", "refreshToken", "access_token", "refresh_token"];
@@ -35,6 +37,18 @@ export class AuthController {
   refresh(@Body("refreshToken") refreshToken: string) {
     if (!refreshToken) throw new UnauthorizedException("Refresh token required");
     return this.auth.refresh(refreshToken);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("me")
+  me(@Req() req: { user: { id: string } }) {
+    return this.auth.getMe(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch("me")
+  updateMe(@Req() req: { user: { id: string } }, @Body() dto: UpdateProfileDto) {
+    return this.auth.updateMe(req.user.id, dto);
   }
 
   @Get("google")

@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { DateTimeField } from "@/components/date-time-field";
 import { VendorShowCreate } from "@/components/vendor-show-create";
+import { SignOutConfirm } from "@/components/sign-out-confirm";
 import { isoToWallClockInput, wallClockToIso } from "@/lib/show-time";
 
 const categoryLabels: Record<string, string> = {
@@ -176,6 +177,7 @@ function formatDateTime(value?: string) {
 
 export function AdminCatalog() {
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [section, setSection] = useState<AdminSection>("shows");
   const [shows, setShows] = useState<CatalogShow[]>([]);
   const [error, setError] = useState("");
@@ -737,15 +739,22 @@ export function AdminCatalog() {
             <button
               type="button"
               className="secondary-button"
-              onClick={() => {
-                clearSession();
-                setSession(null);
-              }}
+              onClick={() => setConfirmSignOut(true)}
             >
               Sign out
             </button>
           </div>
         </section>
+        <SignOutConfirm
+          open={confirmSignOut}
+          onNo={() => setConfirmSignOut(false)}
+          onYes={() => {
+            clearSession();
+            setSession(null);
+            setConfirmSignOut(false);
+            window.location.assign("/");
+          }}
+        />
       </main>
     );
   }
@@ -763,10 +772,7 @@ export function AdminCatalog() {
           <button
             type="button"
             className="text-button"
-            onClick={() => {
-              clearSession();
-              setSession(null);
-            }}
+            onClick={() => setConfirmSignOut(true)}
           >
             Sign out
           </button>
@@ -1410,6 +1416,16 @@ export function AdminCatalog() {
           </section>
         )}
       </div>
+      <SignOutConfirm
+        open={confirmSignOut}
+        onNo={() => setConfirmSignOut(false)}
+        onYes={() => {
+          clearSession();
+          setSession(null);
+          setConfirmSignOut(false);
+          window.location.assign("/");
+        }}
+      />
     </main>
   );
 }
