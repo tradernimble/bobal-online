@@ -4,6 +4,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../auth/roles.guard";
+import { AdminCapabilityGuard } from "../auth/admin-capability.guard";
 import { Roles } from "../auth/roles.decorator";
 import { UserRole } from "../users/entities/user.entity";
 import { Show } from "../catalog/entities/show.entity";
@@ -24,7 +25,7 @@ import {
   UpsertFeeSettingDto,
 } from "./dto";
 
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, AdminCapabilityGuard)
 @Roles(UserRole.ADMIN)
 @Controller("admin")
 export class AdminController {
@@ -34,6 +35,11 @@ export class AdminController {
     @InjectRepository(TicketType) private readonly tickets: Repository<TicketType>,
     private readonly admin: AdminService,
   ) {}
+
+  /** Active venues with city for the show-create venue picker. */
+  @Get("venues") listVenues() {
+    return this.admin.listVenues();
+  }
 
   @Post("venues") createVenue(@Body() body: CreateVenueDto) {
     return this.admin.createVenue(body);

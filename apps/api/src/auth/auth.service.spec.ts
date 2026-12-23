@@ -2,10 +2,68 @@ import { ConflictException, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import * as bcrypt from "bcryptjs";
 import { AuthService } from "./auth.service";
-import { UserRole } from "../users/entities/user.entity";
+import { AdminCapability, UserRole } from "../users/entities/user.entity";
 
 describe("AuthService", () => {
   const jwt = { signAsync: jest.fn(async () => "access") } as any;
+
+  it("registers a customer even when the payload includes super_admin", async () => {
+    const created: Array<Record<string, unknown>> = [];
+    const users = {
+      findOne: jest.fn(async () => null),
+      create: jest.fn((value: Record<string, unknown>) => {
+        created.push(value);
+        return { id: "user-new", ...value };
+      }),
+      save: jest.fn(async (value: Record<string, unknown>) => value),
+    };
+    const service = new AuthService(users as any, jwt);
+    const result = await service.register({
+      email: "new@example.com",
+      mobile: "9999999997",
+      name: "New User",
+      password: "password1",
+      role: "super_admin",
+    } as any);
+
+    expect(users.create).toHaveBeenCalledWith(expect.objectContaining({ role: UserRole.CUSTOMER }));
+    expect(created[0].role).toBe(UserRole.CUSTOMER);
+    expect(result.user.role).toBe(UserRole.CUSTOMER);
+    expect(result.user).toMatchObject({
+      id: "user-new",
+      email: "new@example.com",
+      mobile: "9999999997",
+      name: "New User",
+      role: UserRole.CUSTOMER,
+      adminCapability: AdminCapability.FULL,
+    });
+    expect(result.accessToken).toBe("access");
+    expect(result.refreshToken).toMatch(/^[0-9a-f]{96}$/);
+  });
+
+  it.each(["admin", "vendor"] as const)("registers a customer even when the payload includes %s", async (role) => {
+    const created: Array<Record<string, unknown>> = [];
+    const users = {
+      findOne: jest.fn(async () => null),
+      create: jest.fn((value: Record<string, unknown>) => {
+        created.push(value);
+        return { id: "user-new", ...value };
+      }),
+      save: jest.fn(async (value: Record<string, unknown>) => value),
+    };
+    const service = new AuthService(users as any, jwt);
+    const result = await service.register({
+      email: "new@example.com",
+      mobile: "9999999997",
+      name: "New User",
+      password: "password1",
+      role,
+    } as any);
+
+    expect(users.create).toHaveBeenCalledWith(expect.objectContaining({ role: UserRole.CUSTOMER }));
+    expect(created[0].role).toBe(UserRole.CUSTOMER);
+    expect(result.user.role).toBe(UserRole.CUSTOMER);
+  });
 
   it("rejects duplicate email or mobile", async () => {
     const users = { findOne: jest.fn(async () => ({ id: "existing" })) } as any;
@@ -29,6 +87,7 @@ describe("AuthService", () => {
       email: "customer@example.com",
       mobile: "9999999999",
       role: UserRole.CUSTOMER,
+      adminCapability: AdminCapability.FULL,
       passwordHash,
       refreshTokenHash: null as string | null,
       refreshExpiresAt: null as Date | null,
@@ -53,6 +112,7 @@ describe("AuthService", () => {
       email: "customer@example.com",
       mobile: "9999999999",
       role: UserRole.CUSTOMER,
+      adminCapability: AdminCapability.FULL,
     });
     expect(tokens.signAsync).toHaveBeenCalledTimes(1);
     expect(tokens.signAsync).toHaveBeenCalledWith({ sub: "user-1", email: "customer@example.com", role: UserRole.CUSTOMER });
@@ -95,6 +155,7 @@ describe("AuthService", () => {
       email: "customer@example.com",
       mobile: null as string | null,
       role: UserRole.CUSTOMER,
+      adminCapability: AdminCapability.FULL,
       refreshTokenHash: oldHash,
       refreshExpiresAt: new Date(Date.now() + 60_000),
     };
@@ -119,6 +180,7 @@ describe("AuthService", () => {
       email: "customer@example.com",
       mobile: null,
       role: UserRole.CUSTOMER,
+      adminCapability: AdminCapability.FULL,
     });
     expect(tokens.signAsync).toHaveBeenCalledWith({ sub: "user-1", email: "customer@example.com", role: UserRole.CUSTOMER });
     const firstHash = createHash("sha256").update(first.refreshToken).digest("hex");
@@ -136,5 +198,49 @@ describe("AuthService", () => {
     expect(user.refreshTokenHash).toBe(createHash("sha256").update(second.refreshToken).digest("hex"));
     expect(user.refreshTokenHash).not.toBe(firstHash);
     expect(second.user).toEqual(first.user);
+  });
+
+  it("returns adminCapability show_create on vendor login and full on seeded admin login", async () => {
+    const passwordHash = await bcrypt.hash("password1", 4);
+    const vendor = {
+      id: "vendor-1",
+      name: "Stage Vendor",
+      email: "vendor@example.com",
+      mobile: "9876500001",
+      role: UserRole.ADMIN,
+      adminCapability: AdminCapability.SHOW_CREATE,
+      passwordHash,
+      refreshTokenHash: null as string | null,
+      refreshExpiresAt: null as Date | null,
+    };
+    const seededAdmin = {
+      id: "admin-1",
+      name: "Bobal Admin",
+      email: "admin@bobal.local",
+      mobile: "9999999999",
+      role: UserRole.ADMIN,
+      adminCapability: AdminCapability.FULL,
+      passwordHash,
+      refreshTokenHash: null as string | null,
+      refreshExpiresAt: null as Date | null,
+    };
+    const users = {
+      findOne: jest.fn(async ({ where }: { where: { email?: string } }) => {
+        if (where.email === vendor.email) return vendor;
+        if (where.email === seededAdmin.email) return seededAdmin;
+        return null;
+      }),
+      save: jest.fn(async (saved: typeof vendor) => saved),
+    };
+    const tokens = { signAsync: jest.fn(async () => "access") };
+    const service = new AuthService(users as any, tokens as any);
+
+    const vendorSession = await service.login({ email: vendor.email, password: "password1" });
+    expect(vendorSession.user.role).toBe(UserRole.ADMIN);
+    expect(vendorSession.user.adminCapability).toBe(AdminCapability.SHOW_CREATE);
+
+    const adminSession = await service.login({ email: seededAdmin.email, password: "password1" });
+    expect(adminSession.user.role).toBe(UserRole.ADMIN);
+    expect(adminSession.user.adminCapability).toBe(AdminCapability.FULL);
   });
 });

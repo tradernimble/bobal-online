@@ -11,6 +11,7 @@ import { BookingsModule } from "./bookings/bookings.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { AdminModule } from "./admin/admin.module";
+import { SuperAdminModule } from "./super-admin/super-admin.module";
 
 loadEnv({ path: resolve(__dirname, "../../../.env") });
 
@@ -45,6 +46,7 @@ const databaseModules = process.env.DATABASE_URL
     PaymentsModule,
     NotificationsModule,
     AdminModule,
+    SuperAdminModule,
   ],
 })
 export class AppModule {}

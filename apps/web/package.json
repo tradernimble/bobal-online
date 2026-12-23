@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs --test src/lib/super-admin-vendors.test.ts src/lib/vendor-show-create.test.ts"
   },
   "dependencies": {
     "@bobal/shared": "workspace:*",

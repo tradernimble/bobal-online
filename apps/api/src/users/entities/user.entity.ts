@@ -9,6 +9,12 @@ import {
 export enum UserRole {
   CUSTOMER = "customer",
   ADMIN = "admin",
+  SUPER_ADMIN = "super_admin",
+}
+
+export enum AdminCapability {
+  FULL = "full",
+  SHOW_CREATE = "show_create",
 }
 
 @Entity({ name: "users" })
@@ -35,6 +41,14 @@ export class User {
     default: UserRole.CUSTOMER,
   })
   role!: UserRole;
+
+  @Column({
+    name: "admin_capability",
+    type: "varchar",
+    length: 32,
+    default: AdminCapability.FULL,
+  })
+  adminCapability!: AdminCapability;
 
   @Column({ name: "refresh_token_hash", type: "varchar", length: 255, nullable: true })
   refreshTokenHash!: string | null;

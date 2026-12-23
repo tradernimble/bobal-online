@@ -4,7 +4,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import * as bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
-import { User, UserRole } from "../users/entities/user.entity";
+import { AdminCapability, User, UserRole } from "../users/entities/user.entity";
 import { RegisterDto } from "../users/dto/register.dto";
 import { LoginDto } from "../users/dto/login.dto";
 
@@ -17,6 +17,7 @@ export type AuthSession = {
     email: string;
     mobile: string | null;
     role: UserRole;
+    adminCapability: AdminCapability;
   };
 };
 
@@ -41,7 +42,14 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
-      user: { id: user.id, name: user.name, email: user.email, mobile: user.mobile, role: user.role },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile,
+        role: user.role,
+        adminCapability: user.adminCapability ?? AdminCapability.FULL,
+      },
     };
   }
 
@@ -52,7 +60,12 @@ export class AuthService {
   async register(dto: RegisterDto): Promise<AuthSession> {
     const existing = await this.users.findOne({ where: [{ email: dto.email }, { mobile: dto.mobile }] });
     if (existing) throw new ConflictException("Email or mobile already registered");
-    const user = this.users.create({ ...dto, passwordHash: await bcrypt.hash(dto.password, 12), role: UserRole.CUSTOMER });
+    const user = this.users.create({
+      ...dto,
+      passwordHash: await bcrypt.hash(dto.password, 12),
+      role: UserRole.CUSTOMER,
+      adminCapability: AdminCapability.FULL,
+    });
     await this.users.save(user);
     return this.issueSession(user);
   }

@@ -94,6 +94,28 @@ export class AdminService {
     }
   }
 
+  /** Active venues with city, sorted by name, for the admin/vendor show-create picker. */
+  async listVenues() {
+    const rows = await this.venues.find({
+      where: { active: true },
+      relations: ["city"],
+      order: { name: "ASC" },
+    });
+    return rows.map((venue) => ({
+      id: venue.id,
+      name: venue.name,
+      address: venue.address,
+      cityId: venue.cityId,
+      active: venue.active,
+      city: {
+        id: venue.city.id,
+        name: venue.city.name,
+        slug: venue.city.slug,
+        active: venue.city.active,
+      },
+    }));
+  }
+
   createVenue(body: CreateVenueDto) {
     return this.venues.save(
       this.venues.create({

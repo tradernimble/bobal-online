@@ -248,6 +248,19 @@ function admin(overrides: Partial<UserRow> = {}): UserRow {
   };
 }
 
+function superAdmin(overrides: Partial<UserRow> = {}): UserRow {
+  return {
+    id: "super-1",
+    email: "super@example.com",
+    name: "Super",
+    mobile: "9990003333",
+    passwordHash: "super-hash",
+    role: UserRole.SUPER_ADMIN,
+    refreshTokenHash: "super-refresh",
+    ...overrides,
+  };
+}
+
 function expectCustomerUser(user: object, expected: Record<string, unknown>) {
   expect(user).toMatchObject(expected);
   expect(user).not.toHaveProperty("accessToken");
@@ -378,6 +391,30 @@ describe("SocialAuthService linking", () => {
     expect(linked.passwordHash).toBe(passwordHash);
   });
 
+  it("refuses a vendor-path admin email with no identity row and no session", async () => {
+    const existing = admin({
+      id: "vendor-1",
+      email: "vendor.created@example.com",
+      name: "Created Vendor",
+      mobile: "9876500099",
+    });
+    const env = harness({ users: [existing] });
+    const { result } = await completeGoogle(env, googleIdToken({ email: "VENDOR.CREATED@example.com", sub: "google-vendor" }));
+    expectRefused(result, "social_sign_in_refused");
+    expect(env.identities.rows).toHaveLength(0);
+    expect(env.identities.save).not.toHaveBeenCalled();
+    expect(env.users.save).not.toHaveBeenCalled();
+    expect(env.users.create).not.toHaveBeenCalled();
+    expect(env.handoffs.rows).toHaveLength(0);
+    expect(env.users.rows).toHaveLength(1);
+    expect(env.users.rows[0]).toMatchObject({
+      id: "vendor-1",
+      email: "vendor.created@example.com",
+      role: UserRole.ADMIN,
+      refreshTokenHash: "admin-refresh",
+    });
+  });
+
   it("refuses an admin email with no identity row and no session", async () => {
     const existing = admin();
     const env = harness({ users: [existing] });
@@ -395,6 +432,46 @@ describe("SocialAuthService linking", () => {
       role: UserRole.ADMIN,
       refreshTokenHash: "admin-refresh",
       mobile: "9990002222",
+    });
+  });
+
+  it("refuses a super_admin email with no identity row and no session", async () => {
+    const existing = superAdmin();
+    const env = harness({ users: [existing] });
+    const { result } = await completeGoogle(env, googleIdToken({ email: "SUPER@example.com", sub: "google-super" }));
+    expectRefused(result, "social_sign_in_refused");
+    expect(result.redirectUrl.toLowerCase()).not.toContain("super");
+    expect(result.redirectUrl).not.toContain("super@example.com");
+    expect(env.identities.rows).toHaveLength(0);
+    expect(env.identities.save).not.toHaveBeenCalled();
+    expect(env.users.save).not.toHaveBeenCalled();
+    expect(env.users.create).not.toHaveBeenCalled();
+    expect(env.handoffs.rows).toHaveLength(0);
+    expect(env.users.rows[0]).toMatchObject({
+      email: "super@example.com",
+      role: UserRole.SUPER_ADMIN,
+      refreshTokenHash: "super-refresh",
+      mobile: "9990003333",
+    });
+  });
+
+  it("refuses an identity that points at a super_admin without writing or issuing a session", async () => {
+    const existing = superAdmin();
+    const env = harness({
+      users: [existing],
+      identities: [{ id: "ident-super", provider: "google", subject: "google-subject", userId: "super-1" }],
+    });
+    const { result } = await completeGoogle(env, googleIdToken({ email: "someone@example.com", name: "Changed" }));
+    expectRefused(result, "social_sign_in_refused");
+    expect(env.identities.rows).toHaveLength(1);
+    expect(env.identities.save).not.toHaveBeenCalled();
+    expect(env.users.save).not.toHaveBeenCalled();
+    expect(env.handoffs.rows).toHaveLength(0);
+    expect(env.users.rows[0]).toMatchObject({
+      email: "super@example.com",
+      name: "Super",
+      role: UserRole.SUPER_ADMIN,
+      refreshTokenHash: "super-refresh",
     });
   });
 

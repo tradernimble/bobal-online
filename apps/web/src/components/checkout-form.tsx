@@ -66,6 +66,14 @@ const cardClass = "rounded-2xl border border-[#e9e3d8] bg-[#f7f5f2] p-6";
 const ctaClass =
   "inline-flex min-h-[61px] w-full items-center justify-center rounded-bobal border-0 bg-bobal-orange px-7 font-poppins text-xl font-bold text-white hover:bg-[#e4570c] disabled:cursor-wait disabled:opacity-60";
 
+function checkoutReturnPath(showId: string, showtimeId: string) {
+  return `/checkout/${showId}${showtimeId ? `?showtimeId=${showtimeId}` : ""}`;
+}
+
+function checkoutSignInHref(showId: string, showtimeId: string) {
+  return `/signin?next=${encodeURIComponent(checkoutReturnPath(showId, showtimeId))}`;
+}
+
 export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFormProps) {
   const router = useRouter();
   const slots = show.showtimes ?? [];
@@ -106,7 +114,7 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
     setError("");
     const session = readSession();
     if (!session) {
-      setError("Sign in to continue to secure payment.");
+      router.push(checkoutSignInHref(show.id, selectedShowtime));
       setPending(false);
       return;
     }
@@ -230,7 +238,11 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
   const when = selectedSlot?.startsAt ?? selectedSlot?.dateTime;
 
   return (
-    <form className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1.2fr)_380px]" onSubmit={submit}>
+    <form
+      className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1.2fr)_380px]"
+      noValidate={!session}
+      onSubmit={submit}
+    >
       <div className="grid gap-[18px]">
         <fieldset className={cardClass} disabled={Boolean(heldBooking)}>
           <h2 className="m-0 mb-2 font-poppins text-[22px] font-bold text-bobal-teal">Ticket for</h2>
@@ -390,17 +402,17 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
           </strong>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        {!session && (
+        {/*{!session && (
           <p className="inline-notice">
             Sign in is required to complete secure payment.{" "}
             <Link
               className="font-bold text-bobal-orange"
-              href={`/signin?next=${encodeURIComponent(`/checkout/${show.id}${selectedShowtime ? `?showtimeId=${selectedShowtime}` : ""}`)}`}
+              href={checkoutSignInHref(show.id, selectedShowtime)}
             >
               Sign in
             </Link>
           </p>
-        )}
+        )}*/}
         <button className={ctaClass} type="submit" disabled={pending || !ticket || availableTickets === 0}>
           {pending ? "Starting…" : heldBooking ? "Confirm Payment" : "Hold tickets"}
         </button>

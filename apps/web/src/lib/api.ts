@@ -1,4 +1,19 @@
+import {
+  buildCreateVendorPayload,
+  toVendorListRow,
+  type CreateSuperAdminVendorBody,
+  type SuperAdminVendor,
+  type SuperAdminVendorCreated,
+} from "./super-admin-vendors";
+
 export type ApiError = Error & { status?: number };
+
+export type {
+  CreateSuperAdminVendorBody,
+  SuperAdminVendor,
+  SuperAdminVendorCreated,
+  SuperAdminVendorCredentials,
+} from "./super-admin-vendors";
 
 export interface AuthSession {
   accessToken: string;
@@ -8,6 +23,8 @@ export interface AuthSession {
     name?: string;
     email?: string;
     role?: string;
+    /** `full` for the seeded admin; `show_create` for vendors. Missing fails closed to show-create. */
+    adminCapability?: string;
   };
 }
 
@@ -75,6 +92,24 @@ export interface CatalogShow {
 /** Client-side admin gate: JWT/session user.role must be `admin`. */
 export function isAdminSession(session: AuthSession | null | undefined): boolean {
   return Boolean(session?.accessToken && session.user?.role === "admin");
+}
+
+/** Seeded catalog operator. Missing or non-`full` capability is not a full admin. */
+export function isFullAdminSession(session: AuthSession | null | undefined): boolean {
+  return isAdminSession(session) && session?.user?.adminCapability === "full";
+}
+
+/**
+ * Vendor / fail-closed admin: signed-in `admin` whose capability is not exactly `full`.
+ * Missing `adminCapability` counts as show-create.
+ */
+export function isShowCreateOnlyAdmin(session: AuthSession | null | undefined): boolean {
+  return isAdminSession(session) && session?.user?.adminCapability !== "full";
+}
+
+/** Client-side super admin gate: JWT/session user.role must be `super_admin`. */
+export function isSuperAdminSession(session: AuthSession | null | undefined): boolean {
+  return Boolean(session?.accessToken && session.user?.role === "super_admin");
 }
 
 const apiBaseUrl =
@@ -314,6 +349,119 @@ export async function getAdminCities(token: string): Promise<AdminCity[]> {
   );
   if (Array.isArray(result)) return result;
   return result.cities ?? result.data ?? [];
+}
+
+export type AdminVenue = {
+  id: string;
+  name: string;
+  address?: string | null;
+  cityId: string;
+  active: boolean;
+  city?: {
+    id?: string;
+    name?: string;
+    slug?: string;
+    active?: boolean;
+  };
+};
+
+/** Active venues with city for the show-create picker (`GET /admin/venues`). */
+export async function getAdminVenues(token: string): Promise<AdminVenue[]> {
+  const result = await apiRequest<AdminVenue[] | { venues?: AdminVenue[]; data?: AdminVenue[] }>(
+    "admin/venues",
+    { headers: authHeaders(token) },
+  );
+  if (Array.isArray(result)) return result;
+  return result.venues ?? result.data ?? [];
+}
+
+export type SuperAdminVenue = {
+  id: string;
+  name: string;
+  address?: string | null;
+  cityId: string;
+  active: boolean;
+  city?: {
+    id?: string;
+    name?: string;
+    slug?: string;
+    active?: boolean;
+  };
+};
+
+export type SuperAdminVenueWrite = {
+  name: string;
+  cityId: string;
+  address?: string | null;
+  active?: boolean;
+};
+
+export async function getSuperAdminVenues(token: string): Promise<SuperAdminVenue[]> {
+  const result = await apiRequest<
+    SuperAdminVenue[] | { venues?: SuperAdminVenue[]; data?: SuperAdminVenue[] }
+  >("super-admin/venues", { headers: authHeaders(token) });
+  if (Array.isArray(result)) return result;
+  return result.venues ?? result.data ?? [];
+}
+
+export async function getSuperAdminCities(token: string): Promise<AdminCity[]> {
+  const result = await apiRequest<AdminCity[] | { cities?: AdminCity[]; data?: AdminCity[] }>(
+    "super-admin/cities",
+    { headers: authHeaders(token) },
+  );
+  if (Array.isArray(result)) return result;
+  return result.cities ?? result.data ?? [];
+}
+
+export async function createSuperAdminVenue(
+  token: string,
+  body: SuperAdminVenueWrite,
+): Promise<SuperAdminVenue> {
+  return apiRequest<SuperAdminVenue>("super-admin/venues", {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export async function patchSuperAdminVenue(
+  token: string,
+  id: string,
+  body: Partial<SuperAdminVenueWrite>,
+): Promise<SuperAdminVenue> {
+  return apiRequest<SuperAdminVenue>(`super-admin/venues/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: authHeaders(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getSuperAdminVendors(token: string): Promise<SuperAdminVendor[]> {
+  const result = await apiRequest<
+    SuperAdminVendor[] | { vendors?: SuperAdminVendor[]; data?: SuperAdminVendor[] }
+  >("super-admin/vendors", { headers: authHeaders(token) });
+  const list = Array.isArray(result) ? result : result.vendors ?? result.data ?? [];
+  return list.map((item) => toVendorListRow(item as unknown as Record<string, unknown>));
+}
+
+export async function createSuperAdminVendor(
+  token: string,
+  body: CreateSuperAdminVendorBody,
+): Promise<SuperAdminVendorCreated> {
+  const payload = buildCreateVendorPayload(body);
+  const created = await apiRequest<SuperAdminVendorCreated>("super-admin/vendors", {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  const row = toVendorListRow(created as unknown as Record<string, unknown>);
+  return {
+    ...row,
+    credentials: {
+      email: created.credentials?.email || row.email,
+      password: created.credentials?.password ?? "",
+    },
+  };
 }
 
 export async function getAdminFeeSetting(token: string): Promise<AdminFeeSetting | null> {

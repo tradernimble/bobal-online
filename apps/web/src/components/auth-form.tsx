@@ -105,9 +105,10 @@ export function AuthForm({ mode }: AuthFormProps) {
               minLength={8}
               required
             />
+            <button name="Show Password" type="button" id="toggle-password-visibility"></button>
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="primary-button form-submit" type="submit" disabled={pending}>
+          <button className="primary-button form-submit my-7" type="submit" disabled={pending}>
             {pending ? "Please wait…" : registering ? "Create account" : "Sign in"}
           </button>
         </form>

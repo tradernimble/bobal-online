@@ -11,7 +11,7 @@ function buildService(overrides: {
   cities?: Partial<Record<string, jest.Mock>>;
   fees?: Partial<Record<string, jest.Mock>>;
   bookings?: Partial<Record<string, jest.Mock>>;
-  venues?: Partial<{ save: jest.Mock; create: jest.Mock; findOne: jest.Mock }>;
+  venues?: Partial<{ save: jest.Mock; create: jest.Mock; findOne: jest.Mock; find: jest.Mock }>;
 } = {}) {
   const showtimes = { find: jest.fn(), save: jest.fn(async (v) => v), create: jest.fn((v) => v), findOne: jest.fn(), ...overrides.showtimes };
   const tickets = {
@@ -33,6 +33,7 @@ function buildService(overrides: {
     save: jest.fn(async (v) => v),
     create: jest.fn((v) => v),
     findOne: jest.fn(),
+    find: jest.fn(),
     ...overrides.venues,
   };
   return new AdminService(
@@ -305,6 +306,38 @@ describe("AdminService fee settings", () => {
     const service = buildService({ fees: fees as any });
     const result = await service.upsertFeeSetting({ platformFeePaise: 4900, gstBasisPoints: 1800 });
     expect(result).toMatchObject({ platformFeePaise: 4900, gstBasisPoints: 1800, active: true });
+  });
+});
+
+describe("AdminService listVenues", () => {
+  it("returns only active venues with city fields sorted by name", async () => {
+    const city = { id: "c1", name: "Bhubaneswar", slug: "bhubaneswar", active: true };
+    const find = jest.fn(async () => [
+      {
+        id: "v1",
+        name: "Rabindra Mandap",
+        address: "Unit-1, Bhubaneswar",
+        cityId: "c1",
+        active: true,
+        city,
+      },
+    ]);
+    const service = buildService({ venues: { find } });
+    await expect(service.listVenues()).resolves.toEqual([
+      {
+        id: "v1",
+        name: "Rabindra Mandap",
+        address: "Unit-1, Bhubaneswar",
+        cityId: "c1",
+        active: true,
+        city: { id: "c1", name: "Bhubaneswar", slug: "bhubaneswar", active: true },
+      },
+    ]);
+    expect(find).toHaveBeenCalledWith({
+      where: { active: true },
+      relations: ["city"],
+      order: { name: "ASC" },
+    });
   });
 });
 
