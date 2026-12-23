@@ -10,6 +10,8 @@ import {
   getAdminBookings,
   getAdminCities,
   isAdminSession,
+  isFullAdminSession,
+  isShowCreateOnlyAdmin,
   mediaSrc,
   readSession,
   showTitle,
@@ -19,6 +21,7 @@ import {
   type CatalogShow,
 } from "@/lib/api";
 import { DateTimeField } from "@/components/date-time-field";
+import { VendorShowCreate } from "@/components/vendor-show-create";
 import { SignOutConfirm } from "@/components/sign-out-confirm";
 import { isoToWallClockInput, wallClockToIso } from "@/lib/show-time";
 
@@ -240,7 +243,7 @@ export function AdminCatalog() {
   }, []);
 
   useEffect(() => {
-    if (!isAdminSession(session) || !session?.accessToken) return;
+    if (!isFullAdminSession(session) || !session?.accessToken) return;
     const token = session.accessToken;
     void (async () => {
       try {
@@ -699,7 +702,7 @@ export function AdminCatalog() {
   }
 
   useEffect(() => {
-    if (section !== "bookings" || !isAdminSession(session) || !session?.accessToken) return;
+    if (section !== "bookings" || !isFullAdminSession(session) || !session?.accessToken) return;
     void runBookingsQuery();
     // Initial load when opening the Bookings tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -754,6 +757,10 @@ export function AdminCatalog() {
         />
       </main>
     );
+  }
+
+  if (isShowCreateOnlyAdmin(session)) {
+    return <VendorShowCreate />;
   }
 
   return (

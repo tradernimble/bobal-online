@@ -9,25 +9,48 @@ import { Show, ShowCategory } from "../catalog/entities/show.entity";
 import { Showtime } from "../catalog/entities/showtime.entity";
 import { TicketType } from "../catalog/entities/ticket-type.entity";
 import { FeeSetting } from "../catalog/entities/fee-setting.entity";
-import { User, UserRole } from "../users/entities/user.entity";
-
-config({ path: resolve(process.cwd(), "../../.env") });
-config({ path: resolve(process.cwd(), ".env") });
+import { AdminCapability, User, UserRole } from "../users/entities/user.entity";
 
 /** Matches AuthService.register bcrypt cost. */
 const BCRYPT_COST = 12;
 
-async function seedAdminUser() {
-  const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@bobal.local").trim().toLowerCase();
-  const password = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMeAdmin123!";
-  const mobile = process.env.SEED_ADMIN_MOBILE ?? "9999999999";
-  const name = process.env.SEED_ADMIN_NAME ?? "Bobal Admin";
+function loadSeedEnv() {
+  config({ path: resolve(process.cwd(), "../../.env") });
+  config({ path: resolve(process.cwd(), ".env") });
+}
 
-  const userRepo = dataSource.getRepository(User);
+type UserRepo = {
+  findOne: (opts: { where: { email?: string; mobile?: string } }) => Promise<User | null>;
+  find: (opts?: { where?: { role?: UserRole } }) => Promise<User[]>;
+  create: (value: Partial<User>) => User;
+  save: (value: User) => Promise<User>;
+};
+
+function adminSeedIdentity() {
+  return {
+    email: (process.env.SEED_ADMIN_EMAIL ?? "admin@bobal.local").trim().toLowerCase(),
+    password: process.env.SEED_ADMIN_PASSWORD ?? "ChangeMeAdmin123!",
+    mobile: process.env.SEED_ADMIN_MOBILE ?? "9999999999",
+    name: process.env.SEED_ADMIN_NAME ?? "Bobal Admin",
+  };
+}
+
+function superAdminSeedIdentity() {
+  return {
+    email: (process.env.SEED_SUPER_ADMIN_EMAIL ?? "superadmin@bobal.local").trim().toLowerCase(),
+    password: process.env.SEED_SUPER_ADMIN_PASSWORD ?? "ChangeMeSuperAdmin123!",
+    mobile: process.env.SEED_SUPER_ADMIN_MOBILE ?? "9999999998",
+    name: process.env.SEED_SUPER_ADMIN_NAME ?? "Bobal Super Admin",
+  };
+}
+
+export async function seedAdminUser(userRepo: UserRepo = dataSource.getRepository(User)) {
+  const { email, password, mobile, name } = adminSeedIdentity();
   let admin = await userRepo.findOne({ where: { email } });
 
   if (admin) {
     admin.role = UserRole.ADMIN;
+    admin.adminCapability = AdminCapability.FULL;
     admin.name = name;
     admin.passwordHash = await bcrypt.hash(password, BCRYPT_COST);
     if (admin.mobile !== mobile) {
@@ -39,7 +62,7 @@ async function seedAdminUser() {
     }
     await userRepo.save(admin);
     console.log(`Seeded admin upserted (email=${email}, role=admin)`);
-    return;
+    return admin;
   }
 
   const mobileTaken = await userRepo.findOne({ where: { mobile } });
@@ -53,12 +76,80 @@ async function seedAdminUser() {
     name,
     passwordHash: await bcrypt.hash(password, BCRYPT_COST),
     role: UserRole.ADMIN,
+    adminCapability: AdminCapability.FULL,
   });
   await userRepo.save(admin);
   console.log(`Seeded admin created (email=${email}, role=admin)`);
+  return admin;
 }
 
-async function seed() {
+export async function seedSuperAdminUser(userRepo: UserRepo = dataSource.getRepository(User)) {
+  const admin = adminSeedIdentity();
+  const { email, password, mobile, name } = superAdminSeedIdentity();
+
+  if (email === admin.email) {
+    throw new Error("SEED_SUPER_ADMIN_EMAIL collides with the seeded admin email");
+  }
+  if (mobile === admin.mobile) {
+    throw new Error("SEED_SUPER_ADMIN_MOBILE collides with the seeded admin mobile");
+  }
+
+  let superAdmin = await userRepo.findOne({ where: { email } });
+  if (superAdmin) {
+    if (superAdmin.role !== UserRole.SUPER_ADMIN) {
+      throw new Error(`SEED_SUPER_ADMIN_EMAIL ${email} is already used by another user`);
+    }
+    superAdmin.role = UserRole.SUPER_ADMIN;
+    superAdmin.adminCapability = AdminCapability.FULL;
+    superAdmin.name = name;
+    superAdmin.passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    if (superAdmin.mobile !== mobile) {
+      const mobileTaken = await userRepo.findOne({ where: { mobile } });
+      if (mobileTaken && mobileTaken.id !== superAdmin.id) {
+        throw new Error(`SEED_SUPER_ADMIN_MOBILE ${mobile} is already used by another user; cannot update seeded super admin`);
+      }
+      superAdmin.mobile = mobile;
+    }
+    await userRepo.save(superAdmin);
+    console.log(`Seeded super admin upserted (email=${email}, role=super_admin)`);
+    return superAdmin;
+  }
+
+  const mobileTaken = await userRepo.findOne({ where: { mobile } });
+  if (mobileTaken) {
+    throw new Error(`SEED_SUPER_ADMIN_MOBILE ${mobile} is already registered; set a free mobile or reuse SEED_SUPER_ADMIN_EMAIL=${mobileTaken.email}`);
+  }
+
+  superAdmin = userRepo.create({
+    email,
+    mobile,
+    name,
+    passwordHash: await bcrypt.hash(password, BCRYPT_COST),
+    role: UserRole.SUPER_ADMIN,
+    adminCapability: AdminCapability.FULL,
+  });
+  await userRepo.save(superAdmin);
+  console.log(`Seeded super admin created (email=${email}, role=super_admin)`);
+  return superAdmin;
+}
+
+/** After the seeded admin is forced to full, every other admin row becomes show_create. */
+export async function backfillVendorAdminCapabilities(
+  userRepo: UserRepo = dataSource.getRepository(User),
+  seededAdminEmail = adminSeedIdentity().email,
+) {
+  const admins = await userRepo.find({ where: { role: UserRole.ADMIN } });
+  for (const admin of admins) {
+    const next =
+      admin.email === seededAdminEmail ? AdminCapability.FULL : AdminCapability.SHOW_CREATE;
+    if (admin.adminCapability === next) continue;
+    admin.adminCapability = next;
+    await userRepo.save(admin);
+  }
+}
+
+export async function seed() {
+  loadSeedEnv();
   await dataSource.initialize();
   const cityRepo = dataSource.getRepository(City);
   let city = await cityRepo.findOne({ where: { slug: "bhubaneswar" } });
@@ -80,7 +171,12 @@ async function seed() {
   const feeRepo = dataSource.getRepository(FeeSetting);
   if (!(await feeRepo.findOne({ where: { active: true } }))) await feeRepo.save(feeRepo.create({ platformFeePaise: 4900, gstBasisPoints: 1800, active: true }));
   await seedAdminUser();
+  await seedSuperAdminUser();
+  await backfillVendorAdminCapabilities();
   await dataSource.destroy();
   console.log("Bobal seed complete");
 }
-seed().catch((error) => { console.error(error); process.exit(1); });
+
+if (require.main === module) {
+  seed().catch((error) => { console.error(error); process.exit(1); });
+}

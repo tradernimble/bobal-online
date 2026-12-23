@@ -5,7 +5,7 @@ import { Repository } from "typeorm";
 import * as bcrypt from "bcryptjs";
 import { isEmail, matches } from "class-validator";
 import { createHash, randomBytes } from "node:crypto";
-import { User, UserRole } from "../users/entities/user.entity";
+import { AdminCapability, User, UserRole } from "../users/entities/user.entity";
 import { RegisterDto } from "../users/dto/register.dto";
 import { LoginDto } from "../users/dto/login.dto";
 import { UpdateProfileDto } from "../users/dto/update-profile.dto";
@@ -21,7 +21,7 @@ export type PublicUser = {
 export type AuthSession = {
   accessToken: string;
   refreshToken: string;
-  user: PublicUser;
+  user: PublicUser & { adminCapability: AdminCapability };
 };
 
 export type ProfileResponse = {
@@ -57,7 +57,14 @@ export class AuthService {
     user.refreshTokenHash = this.hashRefresh(refreshToken);
     user.refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     await this.users.save(user);
-    return { accessToken, refreshToken, user: this.toPublicUser(user) };
+    return {
+      accessToken,
+      refreshToken,
+      user: {
+        ...this.toPublicUser(user),
+        adminCapability: user.adminCapability ?? AdminCapability.FULL,
+      },
+    };
   }
 
   private toPublicUser(user: User): PublicUser {
@@ -93,7 +100,12 @@ export class AuthService {
   async register(dto: RegisterDto): Promise<AuthSession> {
     const existing = await this.users.findOne({ where: [{ email: dto.email }, { mobile: dto.mobile }] });
     if (existing) throw new ConflictException(EMAIL_OR_MOBILE_TAKEN);
-    const user = this.users.create({ ...dto, passwordHash: await bcrypt.hash(dto.password, 12), role: UserRole.CUSTOMER });
+    const user = this.users.create({
+      ...dto,
+      passwordHash: await bcrypt.hash(dto.password, 12),
+      role: UserRole.CUSTOMER,
+      adminCapability: AdminCapability.FULL,
+    });
     await this.users.save(user);
     return this.issueSession(user);
   }

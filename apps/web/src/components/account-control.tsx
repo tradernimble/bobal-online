@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { clearSession, isAdminSession, readSession, type AuthSession } from "@/lib/api";
+import { clearSession, readSession, type AuthSession } from "@/lib/api";
 import { SignOutConfirm } from "@/components/sign-out-confirm";
 
 function PersonIcon() {
@@ -63,6 +63,9 @@ export function AccountControl() {
     );
   }
 
+  const role = session.user?.role;
+  const accountHref =
+    role === "super_admin" ? "/super-admin/venues" : role === "admin" ? "/admin" : null;
   const displayName = accountDisplayName(session);
   const itemClass =
     "block w-full rounded-bobal px-3 py-2 text-left font-poppins text-sm font-medium text-bobal-ink hover:bg-bobal-cream";
@@ -98,9 +101,9 @@ export function AccountControl() {
           <Link className={itemClass} role="menuitem" href="/account" onClick={() => setOpen(false)}>
             Profile
           </Link>
-          {isAdminSession(session) ? (
-            <Link className={itemClass} role="menuitem" href="/admin" onClick={() => setOpen(false)}>
-              Admin
+          {accountHref ? (
+            <Link className={itemClass} role="menuitem" href={accountHref} onClick={() => setOpen(false)}>
+              {role === "super_admin" ? "Super admin" : "Admin"}
             </Link>
           ) : null}
           <button

@@ -10,14 +10,17 @@ import { City } from "../catalog/entities/city.entity";
 import { FeeSetting } from "../catalog/entities/fee-setting.entity";
 import { Booking } from "../bookings/entities/booking.entity";
 import { Payment } from "../payments/entities/payment.entity";
+import { User } from "../users/entities/user.entity";
 import { AuthModule } from "../auth/auth.module";
+import { AdminCapabilityGuard } from "../auth/admin-capability.guard";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Venue, Show, Showtime, TicketType, City, FeeSetting, Booking, Payment]),
+    TypeOrmModule.forFeature([Venue, Show, Showtime, TicketType, City, FeeSetting, Booking, Payment, User]),
     AuthModule,
   ],
   controllers: [AdminController],
-  providers: [AdminService],
+  providers: [AdminService, AdminCapabilityGuard],
+  exports: [AdminService],
 })
 export class AdminModule {}
