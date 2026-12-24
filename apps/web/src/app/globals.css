@@ -351,7 +351,8 @@ body {
   color: #64736a;
   font-size: 11px;
 }
-.experience-media img, .detail-media img { width: 100%; height: 100%; object-fit: cover; }
+.experience-media img, .detail-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.experience-media img { height: 160px; place-self: stretch; }
 .experience-copy { padding: 16px; }
 .experience-copy h3, .experience-copy h2 { margin: 5px 0 8px; color: var(--teal); font: 700 17px/1.3 "Manrope", sans-serif; }
 .experience-copy > p:not(.card-kicker) { min-height: 34px; margin: 0; color: #728078; font-size: 12px; line-height: 1.5; }

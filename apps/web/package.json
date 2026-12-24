@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs --test src/lib/super-admin-vendors.test.ts src/lib/vendor-show-create.test.ts"
+    "test": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs --test src/lib/super-admin-vendors.test.ts src/lib/vendor-show-create.test.ts src/lib/profile-mobile.test.ts"
   },
   "dependencies": {
     "@bobal/shared": "workspace:*",

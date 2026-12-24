@@ -9,3 +9,8 @@ export function profileMobileError(value: string): string | null {
   }
   return null;
 }
+
+/** Checkout uses the same 10-digit / repeated-digit rules, with booking copy. */
+export function bookingMobileError(value: string): string | null {
+  return profileMobileError(value) ? "enter valid number" : null;
+}

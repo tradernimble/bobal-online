@@ -5,6 +5,7 @@ import {
   formatPaise,
   formatPrice,
   getCatalogShows,
+  mediaSrc,
   showTitle,
   type CatalogShow,
 } from "@/lib/api";
@@ -29,6 +30,16 @@ function priceLabel(show: CatalogShow) {
   }
   if (show.startingPrice !== undefined) return `From ${formatPrice(show.startingPrice)}`;
   return "View experience";
+}
+
+/** First catalog gallery photo, then the single cover fields. Empty means no image. */
+function listingPhotoSrc(show: CatalogShow) {
+  const gallery = (show.mediaUrls ?? [])
+    .map((url) => mediaSrc(url))
+    .filter((url) => url.length > 0);
+  if (gallery.length > 0) return gallery[0];
+  const single = show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl;
+  return single ? mediaSrc(single) : "";
 }
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
@@ -64,10 +75,17 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           </div>
         ) : shows.length ? (
           <div className="experience-grid">
-            {shows.map((show) => (
+            {shows.map((show) => {
+              const photo = listingPhotoSrc(show);
+              return (
               <article className="experience-card" key={show.id}>
                 <Link className="experience-media" href={`/shows/${encodeURIComponent(show.id)}`}>
-                  <span>{show.imageUrl ?? show.coverImageUrl ?? show.mediaUrl ? "Experience image" : "Image unavailable"}</span>
+                  {photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photo} alt={showTitle(show)} />
+                  ) : (
+                    <span>Image unavailable</span>
+                  )}
                 </Link>
                 <div className="experience-copy">
                   <p className="card-kicker">{show.venue?.name ?? show.venueName ?? city}</p>
@@ -79,7 +97,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="empty-catalog">

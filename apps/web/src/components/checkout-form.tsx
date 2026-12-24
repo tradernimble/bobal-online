@@ -12,6 +12,7 @@ import {
   type AuthSession,
   type CatalogShow,
 } from "@/lib/api";
+import { bookingMobileError } from "@/lib/profile-mobile";
 import { formatShowDateLong, formatShowTimeRange } from "@/lib/show-time";
 
 interface CheckoutFormProps {
@@ -90,6 +91,8 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
   const [bookedAmounts, setBookedAmounts] = useState<Record<string, number> | null>(null);
   const [heldBooking, setHeldBooking] = useState<HeldBooking | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [attendeeMobile, setAttendeeMobile] = useState("");
+  const [mobileError, setMobileError] = useState("");
 
   useEffect(() => {
     setSession(readSession());
@@ -110,19 +113,26 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
     setError("");
+    const formData = new FormData(event.currentTarget);
+    const mobileValue = heldBooking?.attendeeMobile ?? String(formData.get("attendeeMobile") ?? attendeeMobile);
+    const nextMobileError = bookingMobileError(mobileValue);
+    if (nextMobileError) {
+      setMobileError(nextMobileError);
+      return;
+    }
+    setMobileError("");
+    setPending(true);
     const session = readSession();
     if (!session) {
       router.push(checkoutSignInHref(show.id, selectedShowtime));
       setPending(false);
       return;
     }
-    const formData = new FormData(event.currentTarget);
     const values: HeldBooking = heldBooking ?? {
       id: "",
       attendeeName: String(formData.get("attendeeName") ?? ""),
-      attendeeMobile: String(formData.get("attendeeMobile") ?? ""),
+      attendeeMobile: mobileValue.trim(),
       attendeeEmail: String(formData.get("attendeeEmail") ?? ""),
     };
     const headers: Record<string, string> = session
@@ -266,9 +276,21 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
                 name="attendeeMobile"
                 type="tel"
                 autoComplete="tel"
+                inputMode="numeric"
                 placeholder="9000000000"
+                value={attendeeMobile}
+                aria-invalid={Boolean(mobileError)}
+                aria-describedby={mobileError ? "attendee-mobile-error" : undefined}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setAttendeeMobile(next);
+                  setMobileError(next.trim() ? (bookingMobileError(next) ?? "") : "");
+                }}
                 required
               />
+              {mobileError ? (
+                <p className="form-error" id="attendee-mobile-error" role="alert">{mobileError}</p>
+              ) : null}
             </label>
             <label className={labelClass}>
               Book tickets for
@@ -413,7 +435,11 @@ export function CheckoutForm({ show, showtimeId: preferredShowtime }: CheckoutFo
             </Link>
           </p>
         )}*/}
-        <button className={ctaClass} type="submit" disabled={pending || !ticket || availableTickets === 0}>
+        <button
+          className={ctaClass}
+          type="submit"
+          disabled={pending || !ticket || availableTickets === 0 || Boolean(bookingMobileError(heldBooking?.attendeeMobile ?? attendeeMobile))}
+        >
           {pending ? "Starting…" : heldBooking ? "Confirm Payment" : "Hold tickets"}
         </button>
         <Link className="back-link" href={`/shows/${encodeURIComponent(show.id)}`}>← Back to show</Link>
