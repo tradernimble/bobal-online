@@ -1693,6 +1693,287 @@ No revision. Author under review: Basher.
 
 ---
 
+### 2026-12-19 — Linus: Web profile tickets collapse to one card per event
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/linus-web-profile-tickets-collapse-to-one-card-per-event.md
+
+#### 2026-12-19T02-11-04: Web profile tickets collapse to one card per event
+**By:** Linus
+**What:** Web profile tickets collapse to one card per event
+**References:** account-tickets, Basher
+**Why:** ### 2026-12-19: Profile tickets show one card per event
+**By:** Linus
+**What:** On `/account`, confirmed tickets from `GET /bookings/my-tickets` are collapsed by show id (or title if id is missing) so the same event is not listed more than once. Upcoming and Previous sections both stay. If a show has both a past and a future booking, the upcoming booking is the card that remains.
+**Why:** Live admin `my-tickets` returned 7 distinct confirmed bookings for Odisha Theatre Showcase, each with its own ticket reference. The user asked that the same event not display multiple times. Trade-off: extra bookings for that event are hidden on the profile list; Admin Bookings still lists every booking.
+**API:** No API change required for the duplicate cards. Upcoming was empty because every admin booking on the live API is for 12 Dec 2026, which is already previous as of 19 Dec 2026.
+
+---
+
+### 2026-12-19 — Linus: Profile edit lock, mobile rules, dropdown order, sign-out confirm
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/linus-profile-edit-lock-mobile-rules-dropdown-order-sign-out-confirm.md
+
+#### 2026-12-19T02-11-05: Profile edit lock, mobile rules, dropdown order, sign-out confirm
+**By:** Linus
+**What:** Profile edit lock, mobile rules, dropdown order, sign-out confirm
+**References:** account-profile, account-control
+**Why:** ### 2026-12-19: Web profile lock, account menu, and sign-out
+**By:** Linus
+**What:** Email and mobile on `/account` stay read-only until the matching pencil is used. While editing, mobile must be exactly 10 digits and cannot be one digit repeated. Account menu shows the session user's real name, then Profile, then Admin for admin sessions, then Sign out. Sign out asks "are you want to signout" with Yes and No. No keeps the session. Yes clears the session and lands on home. Applies to customer and admin sessions, including Admin catalog Sign out.
+**Why:** User request for both user and admin web sessions.
+
+---
+
+### 2026-12-19 — Danny: APPROVE feat/web-profile-and-tickets profile lock, tickets, menu, sign-out
+
+- **From:** Danny (Lead)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/danny-approve-feat-web-profile-and-tickets-profile-lock-tickets-menu-sign-out.md
+
+#### 2026-12-19T02-18-18: APPROVE feat/web-profile-and-tickets profile lock, tickets, menu, sign-out
+**By:** Danny
+**What:** APPROVE feat/web-profile-and-tickets profile lock, tickets, menu, sign-out
+**References:** Linus, feat/web-profile-and-tickets, account-profile, account-tickets, account-control
+**Why:** APPROVE Linus worktree change on feat/web-profile-and-tickets (uncommitted). Reviewer: Danny. Revision owner: N/A.
+
+Ticket reading: the controlling instruction is that the same event must not render as repeated cards. Image 2 and the coordinator brief treat the duplicate Odisha Theatre Showcase cards as one event. "Each distinct ticket/booking should appear once" is read as: do not double-render the same booking. Distinct bookings for one show collapse to one card. Trade-off: extra ticket references for that show are hidden on /account; Admin Bookings still lists every booking.
+
+Checklist:
+1. Profile edit lock + mobile rules: PASS. /account email and mobile start readonly; pencils unlock each field. Username stays text. Invalid 10-digit and repeated-digit mobiles rejected for admin and a customer session.
+2. Admin tickets: PASS. Live admin my-tickets returned 7 confirmed Odisha Theatre Showcase bookings, all ending 12 Dec 2026; UI showed one Previous card and Upcoming empty. Upcoming and Previous sections both remain. Future tickets would classify as upcoming via isPreviousTicket.
+3. Admin menu: PASS. Live admin name is Bobal Admin. Order: name, Profile, Admin, Sign out.
+4. Sign-out: PASS. Confirm copy "are you want to signout" with Yes/No. No keeps session. Yes clears session, lands on /, profile and tickets gone. Verified for admin header, admin catalog, and customer header.
+
+Independent browser check: worktree Next on localhost:3002 with DEV_API_PROXY to the live DEV API. Live https://dev.bobal.online was not used as the implementation under review.
+
+Advisories: uncommitted work is not on the live site; no live upcoming admin ticket existed to screenshot; Next issue overlay remained; tsconfig.tsbuildinfo is a build artifact.
+
+---
+
+### 2026-12-19 — Basher: Live DEV API: admin name is stored as Bobal Admin; admin has no future tickets
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/basher-live-dev-api-admin-name-is-stored-as-bobal-admin-admin-has-no-future-tickets.md
+
+#### 2026-12-19T02-46-48: Live DEV API: admin name is stored as Bobal Admin; admin has no future tickets
+**By:** Basher
+**What:** Live DEV API: admin name is stored as Bobal Admin; admin has no future tickets
+**References:** Basher, Linus, account-profile, account-tickets
+**Why:** Investigated live https://dev.bobal.online/api/v1 on 2026-12-19. No product code changed.
+
+Admin display name: POST /auth/login and GET /auth/me both return user.name = "Bobal Admin". Public user fields are id, name, email, mobile, role. No username/displayName/fullName/firstName/lastName. User entity stores name. PATCH /auth/me accepts email and mobile only; name is stored but not updatable. Prior 2026-12-16 note "name is not stored" is inaccurate: name is stored and returned; PATCH does not persist name changes. No real person name exists on the admin user row. One admin booking has attendeeName asha; that is a ticket attendee, not the account name.
+
+Upcoming tickets: GET /bookings/my-tickets for the seeded admin returned 7 confirmed bookings, all Odisha Theatre Showcase, startsAt 2026-12-12T12:34:19.501Z, endsAt 2026-12-12T14:34:19.501Z. Website rule classifies all 7 as previous vs 2026-12-19. my-tickets is not date-filtered; it returns confirmed bookings for the caller only. Admin has zero bookings starting or ending on/after 19 Dec 2026. Catalog has movie testing on 20 Dec and magic show on 23 Dec. Those future confirmed bookings belong to another customer, visible on GET /admin/bookings, not on admin my-tickets.
+
+Root cause for empty Upcoming: data (admin holds no future tickets), not an API date filter and not a UI hide of future my-tickets rows. No API contract change required for either complaint unless product wants catalog events on /account or an editable user name.
+
+Side finding: live GET /admin/bookings returns nested user.passwordHash and refreshTokenHash. Current main listBookings spreads the joined user entity. Do not copy those values into squad files.
+
+---
+
+### 2026-12-19 — Linus: Public sign-in form keeps a 16px gap between password and Sign in
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/linus-public-sign-in-form-keeps-a-16px-gap-between-password-and-sign-in.md
+
+#### 2026-12-19T02-50-33: Public sign-in form keeps a 16px gap between password and Sign in
+**By:** Linus
+**What:** Public sign-in form keeps a 16px gap between password and Sign in
+**References:** Linus, signin, auth-form
+**Why:** The public sign-in and sign-up forms share AuthForm and .stacked-form. The password field and submit button were touching (measured gap 0 on https://dev.bobal.online/signin). apps/web/src/app/globals.css now sets .auth-card .stacked-form > .form-submit { margin-top: 16px } and a 12px top margin on the stacked-form error. Desktop 1280 and mobile 390 both measured a 16px gap on the local worktree. Profile Save is unchanged because that button is not a direct child of .stacked-form.
+
+---
+
+### 2026-12-19 — Linus: Live admin display name is Bobal Admin; no other person name in the API
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/linus-live-admin-display-name-is-bobal-admin-no-other-person-name-in-the-api.md
+
+#### 2026-12-19T02-50-34: Live admin display name is Bobal Admin; no other person name in the API
+**By:** Linus
+**What:** Live admin display name is Bobal Admin; no other person name in the API
+**References:** Linus, account-control, Basher
+**Why:** Account menu already shows session.user.name, then Profile, then Admin, then Sign out. Live POST /auth/login and GET /auth/me for the seeded admin return user fields id, name, email, mobile, role. name is literally Bobal Admin. JWT payload has sub, email, role and no name. User table has a single name column. Admin bookings list attendee names for other people, which are not the admin display name. No real person name exists in the live profile/session, so the menu still shows Bobal Admin. Do not invent a substitute name.
+
+---
+
+### 2026-12-19 — Linus: Account Upcoming shows catalog events when the user has no future bookings
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/linus-account-upcoming-shows-catalog-events-when-the-user-has-no-future-bookings.md
+
+#### 2026-12-19T02-50-36: Account Upcoming shows catalog events when the user has no future bookings
+**By:** Linus
+**What:** Account Upcoming shows catalog events when the user has no future bookings
+**References:** Linus, account-tickets, Basher
+**Why:** Live admin GET /bookings/my-tickets returned 7 confirmed Odisha Theatre Showcase bookings, all ending 12 Dec 2026, so personal Upcoming was correctly empty on 19 Dec 2026. Live catalog still has movie testing on 20 Dec 2026 and magic show on 23 Dec 2026. Classification of UTC wall-clock end vs Asia/Kolkata was not hiding those future dates. Product request: upcoming events must display. On /account, if the signed-in user has no upcoming personal bookings, Upcoming lists upcoming catalog shows for the current city and keeps the Upcoming heading. Previous remains the user's past bookings, still collapsed to one card per event. Personal upcoming bookings still take priority when they exist. Shared tickets view applies to admin and customer sessions. No API change.
+
+---
+
+### 2026-12-19 — Danny: APPROVE feat/public-dev-signin-name-tickets sign-in gap, admin name, upcoming events
+
+- **From:** Danny (Lead)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/danny-approve-feat-public-dev-signin-name-tickets-sign-in-gap-admin-name-upcoming-even.md
+
+#### 2026-12-19T02-56-30: APPROVE feat/public-dev-signin-name-tickets sign-in gap, admin name, upcoming events
+**By:** Danny
+**What:** APPROVE feat/public-dev-signin-name-tickets sign-in gap, admin name, upcoming events
+**References:** Linus, feat/public-dev-signin-name-tickets, signin, account-control, account-tickets
+**Why:** APPROVE Linus uncommitted work on feat/public-dev-signin-name-tickets in D:\Nimble\bobal-online\.worktrees\public-dev-fixes (origin/main a868b5a). Reviewer: Danny. Revision owner: N/A.
+
+Request: public DEV sign-in gap, admin display name, and upcoming tickets/events. Judged against that request and recorded decisions: account menu is session real name then Profile, Admin, Sign out; tickets collapse to one card per event with Upcoming and Previous kept; previous classification uses UTC wall clock vs Asia/Kolkata.
+
+Checklist:
+1. Sign-in gap: PASS. apps/web/src/app/globals.css sets .auth-card .stacked-form > .form-submit { margin-top: 16px }. AuthForm Sign in is a direct child of .stacked-form. Measured gap 16px at 1280 and 390 on local worktree. Sign-up shares AuthForm; Create account gap also 16px. Profile Save stays nested, so the lock UI is unchanged.
+2. Admin name: PASS. Live POST /auth/login and GET /auth/me return user keys id, name, email, mobile, role. name is literally Bobal Admin. No username/displayName/fullName. Menu still shows session.user.name. Worktree UI order: Bobal Admin, Profile, Admin, Sign out. No fake name invented.
+3. Upcoming tickets/events: PASS. Live admin my-tickets: 7 confirmed Odisha Theatre Showcase, all ending 12 Dec 2026; my-tickets is not date-filtered. Classification of those rows as previous is correct on 19 Dec 2026. No personal future booking exists to hide. When personal upcoming is empty, /account Upcoming lists live catalog future shows for the current city: movie testing Sunday 20 December and magic show Wednesday 23 December. Previous still shows one collapsed Odisha card. Personal upcoming tickets still take priority in code; check-upcoming-tickets.mjs passed, including collapse keeping a future booking when the same show also has a past one. Showing catalog events matches the user's insistence that upcoming events display when the admin has no future bookings.
+
+Independent evidence: git diff vs origin/main is globals.css, account/page.tsx, account-tickets.tsx, plus untracked ticket-groups.ts and check-upcoming-tickets.mjs. next.config.ts proxy rewrite is not in the change. Typecheck passed. Worktree Next on localhost:3004 against live DEV API via a local review proxy. Live https://dev.bobal.online was not used as the implementation under review.
+
+Constraints kept: profile email/mobile start readonly; ticket collapse remains; sign-out still asks "are you want to signout" with Yes/No; No keeps the session.
+
+Advisories: catalog fallback cards are events, not personal bookings; any signed-in user with no upcoming personal tickets sees the same catalog fallback; homepage Upcoming Events still lists past catalog shows; Next hydration overlay points at SiteHeader category links in site-chrome.tsx, outside this diff; tsconfig.tsbuildinfo became dirty from local typecheck/dev and must stay uncommitted; work is uncommitted and not deployed.
+
+No revision.
+
+---
+
+### 2026-12-19 — Basher: Shipped public-dev sign-in gap and upcoming catalog events to main
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/basher-shipped-public-dev-sign-in-gap-and-upcoming-catalog-events-to-main.md
+
+#### 2026-12-19T02-58-02: Shipped public-dev sign-in gap and upcoming catalog events to main
+**By:** Basher
+**What:** Shipped public-dev sign-in gap and upcoming catalog events to main
+**References:** Basher, Danny, feat/public-dev-signin-name-tickets
+**Why:** Committed reviewed files on feat/public-dev-signin-name-tickets as 2851739513eb1e32eac8c068c06ca9c5cb725e6d. Fast-forwarded main a868b5a..2851739 and pushed origin main. origin/main equals 2851739513eb1e32eac8c068c06ca9c5cb725e6d. Files: apps/web/src/app/globals.css, apps/web/src/app/account/page.tsx, apps/web/src/components/account-tickets.tsx, apps/web/src/lib/ticket-groups.ts, apps/web/scripts/check-upcoming-tickets.mjs. Left uncommitted: apps/web/tsconfig.tsbuildinfo in the worktree; .squad and .worktrees on the main checkout. Deploy run https://github.com/tradernimble/bobal-online/actions/runs/50434711324 was in_progress at ship time. Danny APPROVED; Rai Yellow advisory. User authorized merge to main and push.
+
+---
+
+
+### 2026-12-19 — Danny: Public-site verification after deploy 28517395: sign-in gap, account name, upcoming tickets PASS
+
+- **From:** Danny (Lead)
+- **Status:** accepted (PASS)
+- **Date:** 2026-12-19
+- **Inbox:** decisions/inbox/danny-public-site-verification-after-deploy-28517395-sign-in-gap-account-name-upcoming.md
+
+#### 2026-12-19T03-13-53: Public-site verification after deploy 28517395: sign-in gap, account name, upcoming tickets PASS
+**By:** Danny
+**What:** Public-site verification after deploy 28517395: sign-in gap, account name, upcoming tickets PASS
+**References:** https://dev.bobal.online, 2851739513eb1e32eac8c068c06ca9c5cb725e6d, https://github.com/tradernimble/bobal-online/actions/runs/50434711324
+**Why:** Independent public-site check on https://dev.bobal.online after deploy SHA 2851739513eb1e32eac8c068c06ca9c5cb725e6d (Actions run 50434711324, conclusion success). No product code edited. No commit.
+
+1. Sign-in gap — PASS
+URL: https://dev.bobal.online/signin
+Desktop CDP innerWidth 1280: password bottom 404.80, Sign in top 420.80, gap 16px, button margin-top 16px.
+Mobile CDP innerWidth 390: password bottom 388.80 (later 375.80 after scroll), Sign in top 404.80 (later 391.80), gap 16px, margin-top 16px.
+Visible gap on desktop and mobile screenshots. Old flush layout did not appear after cache-bust query.
+
+2. Account dropdown name and order — PASS
+Signed in as seeded admin. First menu item displayed exactly: Bobal Admin.
+Authenticated GET https://dev.bobal.online/api/v1/auth/me returned 200 with name Bobal Admin, email admin@bobal.local, role admin. Displayed name matches stored name.
+Menu order: Bobal Admin, Profile, Admin, Sign out.
+
+3. Profile /account tickets — PASS
+URL: https://dev.bobal.online/account
+Upcoming:
+- movie testing, jayadev vihar, Sunday, 20 December · 5:00 pm – 10:00 pm, View event
+- magic show, Rabindra mandap, Wednesday, 23 December · 7:00 pm – 10:00 pm, View event
+Previous:
+- Odisha Theatre Showcase, Ravindra Mandap, Saturday, 12 December · 12:34 pm – 2:34 pm, Orchestra · Qty 1 · ₹200, Ticket reference BOBAL-7196052C
+Upcoming did not say No upcoming bookings. Homepage catalog also listed movie testing on 20th December and magic show on 23rd December.
+
+Sign-out confirm: dialog text "are you want to signout" with No / Yes. No kept the session on /account. Yes signed out; header showed Sign in and local session was cleared.
+
+Verdict: all three required items PASS on the public site.
+
+---
+
+### 2026-12-24 — Basher: DEV Theatres listing images fail because the category page never requests catalog covers; /uploads/ and catalog fields are healthy. Booking mobile allows 10-15 digits and does not reject repeated digits.
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Date:** 2026-12-24
+- **Inbox:** decisions/inbox/basher-dev-theatres-listing-images-fail-because-the-category-page-never-requests-catalo.md
+
+#### 2026-12-24T11-15-29: DEV Theatres listing images fail because the category page never requests catalog covers; /uploads/ and catalog fields are healthy. Booking mobile allows 10-15 digits and does not reject repeated digits.
+**By:** Basher
+**What:** DEV Theatres listing images fail because the category page never requests catalog covers; /uploads/ and catalog fields are healthy. Booking mobile allows 10-15 digits and does not reject repeated digits.
+**References:** Linus, Rusty, https://dev.bobal.online/category/theatres, apps/web/src/app/category/[category]/page.tsx, apps/api/src/bookings/dto/create-booking.dto.ts
+**Why:** ### 2026-12-24: DEV Theatres images and booking mobile diagnosis
+**By:** Basher
+**What:** Live DEV Theatres listing at `/category/theatres` shows gray placeholders (`Experience image` / `Image unavailable`) because `apps/web/src/app/category/[category]/page.tsx` never emits an `<img>` or `/uploads/` URL. Catalog `GET /api/v1/catalog/shows?category=theatres&city=Bhubaneswar` returns `mediaUrl`/`mediaUrls`/`imageUrl`/`coverImageUrl` for 8 of 10 published theatre shows. All 20 catalog upload URLs return HTTP 200 with image/jpeg or image/png. Home and show-detail already request those same `https://dev.bobal.online/uploads/<file>` covers successfully. Two shows have empty image fields: Odisha Theatre Showcase and Browser Vendor Show 20261220. Root-cause class: frontend. Linus owns the listing UI.
+**Booking mobile:** `CreateBookingDto.attendeeMobile` is `@Matches(/^\+?[0-9]{10,15}$/)`. Live checkout input is `type=tel` + `required` with no maxLength/pattern. A 12-digit value such as `7894561230748` satisfies the API regex. Booking create does not require exactly 10 digits and does not reject repeated digits. Profile UI (`profileMobileError`) is a separate 10-digit + repeated-digit check and is not used on checkout.
+**Why:** User reported missing Theatres images and booking not checking mobile length. Diagnosis only; no product, deploy, or VPS change.
+**References:** Linus, Rusty, catalog `/uploads/` decision 2026-12-11
+
+---
+
+### 2026-12-24 — Linus: Theatres listing cards render catalog photos; checkout mobile errors use enter valid number
+
+- **From:** Linus (Frontend Dev)
+- **Status:** accepted (Danny APPROVE)
+- **Date:** 2026-12-24
+- **Inbox:** decisions/inbox/linus-theatres-listing-cards-render-catalog-photos-checkout-mobile-errors-use-enter-va.md
+
+#### 2026-12-24T11-22-00: Theatres listing cards render catalog photos; checkout mobile errors use enter valid number
+**By:** Linus
+**What:** Theatres listing cards render catalog photos; checkout mobile errors use enter valid number
+**References:** Linus, checkout, theatres
+**Why:** ### 2026-12-24T16:41:00+05:30: Theatres listing photos and booking mobile copy
+**By:** Linus
+**What:** Public category listing cards render the first catalog `mediaUrls` photo, then `imageUrl` / `coverImageUrl` / `mediaUrl`, through the existing `/uploads/` URL helper. Placeholder text stays only when the show has no image. Checkout mobile uses the same 10-digit and repeated-digit rules as profile, with the customer error copy exactly `enter valid number`, and blocks Hold tickets / Confirm Payment while invalid.
+**Why:** Live DEV Theatres cards never painted catalog photos, and booking accepted values such as 13-digit and repeated-digit mobiles. Public cover URLs stay `https://dev.bobal.online/uploads/<file>`.
+**References:** category listing, checkout 296:1198, show cover uploads decision
+
+---
+
+### 2026-12-24 — Danny: APPROVE theatres listing catalog photos and checkout mobile enter valid number
+
+- **From:** Danny (Lead)
+- **Status:** accepted (APPROVE)
+- **Date:** 2026-12-24
+- **Inbox:** decisions/inbox/danny-approve-theatres-listing-catalog-photos-and-checkout-mobile-enter-valid-number.md
+
+#### 2026-12-24T11-28-19: APPROVE theatres listing catalog photos and checkout mobile enter valid number
+**By:** Danny
+**What:** APPROVE theatres listing catalog photos and checkout mobile enter valid number
+**References:** Linus, Basher, feat/public-dev-theaters-images-mobile, category listing, checkout
+**Why:** APPROVE Linus uncommitted work on feat/public-dev-theaters-images-mobile in .worktrees/theaters-mobile-dev (from origin/main 13ab842). Reviewer: Danny. Revision owner: N/A.
+
+Checklist:
+1. Theatres listing images: PASS. Worktree Next on localhost:3004 with NEXT_PUBLIC_API_URL=https://dev.bobal.online/api/v1. /category/theatres rendered 8 real <img> covers at https://dev.bobal.online/uploads/<file> with naturalWidth > 0. Odisha Theatre Showcase and Browser Vendor Show 20261220 stayed Image unavailable because catalog media fields are empty. Placeholder Experience image is gone for shows that have media.
+2. Booking mobile: PASS. Checkout for Testing rejected 7894561230748, 9-digit, 11-digit, and 9999999999 with exactly enter valid number; Hold tickets stayed disabled and could not be clicked. Valid 9876543210 cleared the error and enabled Hold tickets. Did not complete a live booking.
+3. Home cards and show-detail photos: PASS. Home EventCardPhotos still loaded catalog /uploads/ covers. Testing show-detail photo well loaded the catalog cover. Odisha empty gallery still falls back to /figma/upcoming-main.png.
+4. Tests: PASS. pnpm --filter @bobal/web test: 16 pass, including bookingMobileError cases.
+
+Recorded decisions held: public cover URLs stay https://dev.bobal.online/uploads/<file>; show-detail empty gallery fallback unchanged; this is a bugfix, not a redesign.
+
+Advisories: work is uncommitted and live https://dev.bobal.online/category/theatres still shows Experience image / Image unavailable until deploy. Checkout SiteHeader hydration overlay is pre-existing in site-chrome.tsx. API attendeeMobile still allows 10-15 digits; the requested fix is the client check. Hold tickets starts disabled while mobile is empty.
+
+---
+
 ## Governance
 
 - All meaningful changes require team consensus

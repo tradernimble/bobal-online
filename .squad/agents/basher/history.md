@@ -41,3 +41,19 @@ Deploy job build-apk step "Build debug APK" exited after about 40s on a fresh ru
 ## 2026-12-16 — Profile API
 
 Added GET and PATCH /api/v1/auth/me on feat/web-profile-and-tickets. Both require the bearer access token and load the caller by id. PATCH accepts email and/or mobile only. A new access token is signed only when the email value changes; the shared refresh hash is left alone so web and mobile keep the same refresh token. name is not stored. Duplicate email or mobile returns 409 "Email or mobile already registered". Did not commit.
+
+## 2026-12-19 — Live DEV API investigation (admin name + upcoming tickets)
+
+Live base: https://dev.bobal.online/api/v1. Seeded admin login succeeded. POST /auth/login user and GET /auth/me both return name "Bobal Admin" with fields id, name, email, mobile, role. User entity stores name; PATCH /auth/me does not accept name. Corrected 2026-12-16 note: name is stored and returned; it is not PATCH-updatable.
+
+GET /bookings/my-tickets returned 7 confirmed admin bookings, all Odisha Theatre Showcase on 2026-12-12. None start or end on/after 2026-12-19. Catalog upcoming: movie testing 2026-12-20 and magic show 2026-12-23. Those future confirmed bookings belong to another customer and appear on GET /admin/bookings, not on admin my-tickets. Empty Upcoming is data, not an API date filter. No API change required for the two complaints. Live admin bookings payload currently includes nested password hashes; values not recorded here. No product code changed.
+
+## 2026-12-19 — Ship public-dev sign-in gap and upcoming catalog events
+
+Committed 2851739513eb1e32eac8c068c06ca9c5cb725e6d on feat/public-dev-signin-name-tickets with the five reviewed files only. Fast-forwarded main from a868b5a and pushed origin main. origin/main is 2851739513eb1e32eac8c068c06ca9c5cb725e6d. Deploy workflow run 50434711324 started for that SHA (in_progress at ship). Left uncommitted: worktree apps/web/tsconfig.tsbuildinfo; main checkout .squad history/decisions and .worktrees/. Did not edit product source after review.
+
+## 2026-12-24T16:41:00+05:30 — Live DEV Theatres images and booking mobile diagnosis
+
+Read-only check of https://dev.bobal.online. Catalog slug is `theatres`. `GET /api/v1/catalog/shows?category=theatres&city=Bhubaneswar` returned 10 published shows. Eight have `/uploads/<file>` on `mediaUrl`, `mediaUrls`, `imageUrl`, and `coverImageUrl`. Odisha Theatre Showcase and Browser Vendor Show 20261220 have empty image fields. All 20 catalog upload URLs returned HTTP 200 with image/jpeg or image/png. Home upcoming cards and show-detail request `https://dev.bobal.online/uploads/<file>` and those files load. `/category/theatres` HTML has zero `<img>` tags and zero `/uploads/` URLs; cards only print `Experience image` or `Image unavailable`. Root cause class: frontend. Linus owns the listing UI.
+
+Booking create: `CreateBookingDto.attendeeMobile` is `@Matches(/^\\+?[0-9]{10,15}$/)`. Live checkout `attendeeMobile` is `type=tel` required with no maxLength or pattern. API does not require exactly 10 digits and does not reject repeated digits. A 12-digit number matches the current regex. No product code, deploy, or VPS change.
