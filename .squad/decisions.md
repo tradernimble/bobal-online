@@ -1973,6 +1973,26 @@ Recorded decisions held: public cover URLs stay https://dev.bobal.online/uploads
 Advisories: work is uncommitted and live https://dev.bobal.online/category/theatres still shows Experience image / Image unavailable until deploy. Checkout SiteHeader hydration overlay is pre-existing in site-chrome.tsx. API attendeeMobile still allows 10-15 digits; the requested fix is the client check. Hold tickets starts disabled while mobile is empty.
 
 ---
+
+
+### 2026-12-24 — Basher: Shipped theatres listing photos and checkout enter valid number to DEV
+
+- **From:** Basher (Platform Dev)
+- **Status:** recorded
+- **Date:** 2026-12-24
+- **Inbox:** decisions/inbox/basher-shipped-theatres-listing-photos-and-checkout-enter-valid-number-to-dev.md
+
+#### 2026-12-24T12-18-14: Shipped theatres listing photos and checkout enter valid number to DEV
+**By:** Basher
+**What:** Shipped theatres listing photos and checkout enter valid number to DEV
+**References:** Danny, Linus, Rai, feat/public-dev-theaters-images-mobile, https://dev.bobal.online/category/theatres, 3e201770fb810907e0d65ba6e9eec24ab575ec2f
+**Why:** ### 2026-12-24: Shipped theatres listing photos and checkout enter valid number to DEV
+**By:** Basher
+**What:** Committed Danny-approved worktree fixes as 3e201770fb810907e0d65ba6e9eec24ab575ec2f, fast-forwarded main, and pushed origin main. Deploy run https://github.com/tradernimble/bobal-online/actions/runs/51582050542 succeeded. Live /category/theatres now renders catalog /uploads/ photos on cards that have media. Live checkout JS includes enter valid number.
+**Why:** User asked to put the approved Theatres image and checkout mobile fixes on DEV. Rai Yellow advisory kept: API still allows 10-15 digits; this ship did not change the API.
+**References:** Danny, Linus, Rai, feat/public-dev-theaters-images-mobile, https://dev.bobal.online/category/theatres, 3e201770fb810907e0d65ba6e9eec24ab575ec2f
+
+---
 
 ## Governance
 
